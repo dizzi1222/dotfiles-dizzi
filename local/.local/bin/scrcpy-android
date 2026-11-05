@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# scrcpy-android — lanza scrcpy sobre el movil por depuracion inalambrica.
+#
+# Android 11+ abre la "Depuracion inalambrica" en un puerto ALEATORIO que cambia
+# cada vez que el telefono se reinicia o se alterna el interruptor. Por eso no se
+# puede fijar 10.0.0.6:5555 en el .desktop: el 5555 solo existe si se ejecuto
+# "adb tcpip 5555" por USB, y eso tampoco sobrevive al reinicio.
+#
+# Orden de resolucion del serial:
+#   1. Dispositivo ya conectado que aparezca en "adb devices"
+#   2. Serial cacheado en ~/.cache/scrcpy-android/serial
+#   3. Escaneo del rango 30000-49999 en PHONE_IP (solo si los anteriores fallan)
+#
+# Uso:  scrcpy-android [opciones de scrcpy...]
+#       PHONE_IP=10.0.0.7 scrcpy-android --no-audio
+set -uo pipefail
+
+PHONE_IP="${PHONE_IP:-10.0.0.6}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/scrcpy-android"
+CACHE_FILE="$CACHE_DIR/serial"
+
+export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
+
+ADB="$(command -v adb || true)"
+SCRCPY="$(command -v scrcpy || true)"
+if [ -z "$ADB" ] || [ -z "$SCRCPY" ]; then
+  echo "scrcpy-android: falta adb o scrcpy en el PATH" >&2
+  exit 1
+fi
+
+mkdir -p "$CACHE_DIR"
+
+# is_ready <serial> — true si adb lo ve conectado y autorizado
+is_ready() {
+  local serial="${1:-}"
+  [ -n "$serial" ] || return 1
+  [ "$("$ADB" -s "$serial" get-state 2>/dev/null)" = "device" ]
+}
+
+# first_connected — primer serial en estado "device"
+first_connected() {
+  "$ADB" devices | awk 'NR>1 && $2=="device" {print $1; exit}'
+}
+
+# scan_ports — imprime el primer puerto abierto de PHONE_IP en el rango de
+# depuracion inalambrica. Es el ultimo recurso, por eso el timeout es corto.
+scan_ports() {
+  /usr/bin/python3 - "$PHONE_IP" <<'PY'
+import asyncio
+import sys
+
+host = sys.argv[1]
+
+
+async def probe(port, sem):
+    async with sem:
+        try:
+            _, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port), 0.35
+            )
+            writer.close()
+            return port
+        except Exception:
+            return None
+
+
+async def main():
+    sem = asyncio.Semaphore(900)
+    for start in range(30000, 50000, 2000):
+        chunk = range(start, start + 2000)
+        results = await asyncio.gather(*(probe(p, sem) for p in chunk))
+        found = [p for p in results if p]
+        if found:
+            print(found[0])
+            return
+    print("")
+
+
+asyncio.run(main())
+PY
+}
+
+# resolve_serial — imprime el serial utilizable, o falla con exit 1
+resolve_serial() {
+  local serial port
+
+  serial="$(first_connected)"
+  if is_ready "$serial"; then
+    printf '%s' "$serial"
+    return 0
+  fi
+
+  if [ -f "$CACHE_FILE" ]; then
+    serial="$(cat "$CACHE_FILE")"
+    if is_ready "$serial"; then
+      printf '%s' "$serial"
+      return 0
+    fi
+  fi
+
+  # Intentar reconectar sobre direcciones ya conocidas
+  for serial in "$(cat "$CACHE_FILE" 2>/dev/null)" "$PHONE_IP:5555"; do
+    [ -n "$serial" ] || continue
+    "$ADB" connect "$serial" >/dev/null 2>&1
+    if is_ready "$serial"; then
+      printf '%s' "$serial"
+      return 0
+    fi
+  done
+
+  # Ultimo recurso: descubrir el puerto aleatorio
+  port="$(scan_ports)"
+  if [ -n "$port" ]; then
+    serial="$PHONE_IP:$port"
+    "$ADB" connect "$serial" >/dev/null 2>&1
+    if is_ready "$serial"; then
+      printf '%s' "$serial"
+      return 0
+    fi
+  fi
+
+  return 1
+}
+
+serial="$(resolve_serial)"
+if [ -z "$serial" ]; then
+  echo "scrcpy-android: no se encontro el movil en $PHONE_IP" >&2
+  echo "  -> activa 'Depuracion inalambrica' en el telefono y reintenta" >&2
+  exit 1
+fi
+
+printf '%s\n' "$serial" > "$CACHE_FILE"
+exec "$SCRCPY" -s "$serial" "$@"

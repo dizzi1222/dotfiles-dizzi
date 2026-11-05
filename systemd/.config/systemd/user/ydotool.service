@@ -1,10 +1,16 @@
 [Unit]
-Description=ydotool daemon
+Description=ydotool daemon (ydotoold)
+Documentation=man:ydotoold(8)
 After=default.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/ydotoold --socket-path=/tmp/.ydotool_socket --socket-perm=0600
+# ydotool >= 1.0 NO tiene "modo directo": el cliente habla con este daemon por un
+# socket unix. El cliente busca $XDG_RUNTIME_DIR/.ydotool_socket (%t en unidades
+# user), así que el daemon debe escuchar exactamente ahí; con eso no hace falta
+# exportar YDOTOOL_SOCKET. Un `ydotoold` con el default /tmp (o un unit de sistema)
+# deja al cliente huérfano: "failed to connect socket ...: No such file or directory".
+ExecStart=/usr/bin/ydotoold --socket-path=%t/.ydotool_socket --socket-perm=0600
 Restart=always
 RestartSec=3
 

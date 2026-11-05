@@ -22,15 +22,53 @@ PIDFILE="/tmp/ydotool-autopress.pid"
 # VERIFICAR DEPENDENCIAS
 # ═══════════════════════════════════════════════════════════
 check_deps() {
-  for cmd in gum ydotool; do
+  for cmd in gum ydotool ydotoold; do
     if ! command -v "$cmd" &>/dev/null; then
       echo -e "${RED}${BOLD}❌ Error:${RESET} ${YELLOW}$cmd${RESET} no está instalado"
-      [[ "$cmd" == "gum" ]] && echo -e "${DIM}Instala con: ${YELLOW}yay -S gum${RESET}"
-      [[ "$cmd" == "ydotool" ]] && echo -e "${DIM}Instala con: ${YELLOW}sudo pacman -S ydotool${RESET}"
+      [[ "$cmd" == "gum" ]] && echo -e "${DIM}Instala con: ${YELLOW}sudo rpm-ostree install gum${RESET} ${DIM}(Bazzite)${RESET}"
+      [[ "$cmd" == "ydotool" || "$cmd" == "ydotoold" ]] &&
+        echo -e "${DIM}Instala con: ${YELLOW}sudo rpm-ostree install ydotool${RESET} ${DIM}(Bazzite)${RESET}"
       return 1
     fi
   done
   return 0
+}
+
+# ═══════════════════════════════════════════════════════════
+# ASEGURAR EL DAEMON (ydotool >= 1.0 no funciona sin ydotoold)
+# ═══════════════════════════════════════════════════════════
+# El cliente busca $XDG_RUNTIME_DIR/.ydotool_socket. Si el daemon no escucha ahí,
+# ydotool aborta con "failed to connect socket ... No such file or directory" y el
+# auto-press parecería "no hacer nada".
+ensure_ydotoold() {
+  local sock="${YDOTOOL_SOCKET:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/.ydotool_socket}"
+
+  # Probe inocuo: máscara 0x00 no pulsa ningún botón, solo valida la conexión.
+  ydotool click 0x00 &>/dev/null && return 0
+
+  systemctl --user start ydotool.service &>/dev/null || true
+
+  for _ in $(seq 20); do
+    ydotool click 0x00 &>/dev/null && return 0
+    sleep 0.1
+  done
+
+  echo -e "${RED}${BOLD}❌ ydotoold no responde${RESET}"
+  echo -e "${DIM}   Socket esperado: ${RESET}${YELLOW}$sock${RESET}"
+  echo -e "${DIM}ydotool 1.x necesita el daemon (ya no existe el 'modo directo').${RESET}"
+  echo -e "${DIM}Arréglalo con:${RESET} ${YELLOW}systemctl --user enable --now ydotool.service${RESET}"
+  echo -e "${DIM}   o ejecuta:${RESET} ${YELLOW}$HOME/fix-ydotool.sh${RESET}"
+  return 1
+}
+
+# ═══════════════════════════════════════════════════════════
+# CONVERSIÓN ms → segundos (antes "0.${interval}" rompía p.ej. 1000ms → 0.1s)
+# ═══════════════════════════════════════════════════════════
+sleep_for() {
+  local ms="$1"
+  local secs
+  printf -v secs '%d.%03d' $((ms / 1000)) $((ms % 1000))
+  sleep "$secs"
 }
 
 # ═══════════════════════════════════════════════════════════
@@ -126,7 +164,7 @@ start_pressing() {
   (
     while true; do
       ydotool key "$keycode:1" "$keycode:0" # Press y release
-      sleep "0.$(printf '%03d' $interval)"
+      sleep_for "$interval"
     done
   ) &
 
@@ -297,6 +335,7 @@ main() {
 
   case "${1:-menu}" in
   start)
+    ensure_ydotoold || exit 1
     start_pressing "${2:-w}" "${3:-100}"
     ;;
   stop)
@@ -306,6 +345,7 @@ main() {
     status_pressing
     ;;
   menu)
+    ensure_ydotoold || exit 1
     interactive_menu
     ;;
   *)
