@@ -3,8 +3,10 @@ Name=Discord
 # Exec=env "WINEPREFIX=/home/diego/.wine" wine "C:\\\\users\\\\diego\\\\AppData\\\\Roaming\\\\Microsoft\\\\Windows\\\\Start Menu\\\\Programs\\\\Discord Inc\\\\Discord.lnk"
 # Exec=env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/130
 # Exec=env WINEPREFIX="/home/diego/.wine" wine "/home/diego/.wine/drive_c/portapps/discord-portable/discord-portable.exe"
-# El wrapper `discord` (desktop.nix) levanta el bridge 0e4ef622 antes del socket nativo.
-Exec=sh -c 'pkill -x discord || true; exec discord --start-minimized'
+# OJO: el wrapper `discord` de desktop.nix NO existe en Bazzite; aquí `discord` resuelve a /usr/bin/discord (rpm).
+# La lógica vive en el script `discord-open` (sin comillas ni metacaracteres en Exec):
+# Vicinae no respetaba el quoting de `sh -c "..."` y cacheaba el Exec viejo.
+Exec=/home/diego/.local/bin/discord-open
 # Exec=discord --start-minimized
 Type=Application
 StartupNotify=true

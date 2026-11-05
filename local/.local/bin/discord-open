@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# discord-open: abre Discord visible (sin matar la instancia que ya esté corriendo).
+# Por qué existe: el Exec con `sh -c "..."` en Discord.desktop dependía de que el
+# lanzador respetara el quoting del campo Exec; Vicinae lo pasaba sin comillas y
+# además cacheaba la entrada vieja. Un script sin comillas ni metacaracteres en el
+# Exec evita el problema en cualquier lanzador.
+# Uso desde Discord.desktop: Exec=/home/diego/.local/bin/discord-open
+
+if command -v discord >/dev/null 2>&1; then
+  exec discord "$@"
+fi
+exec /usr/bin/discord "$@"

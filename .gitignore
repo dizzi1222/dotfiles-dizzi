@@ -442,3 +442,11 @@ opencode/.config/opencode/service.json
 /hermes/**/*.pre-dotfiles-*
 # Para que no joda Termux:
 local/.local/bin/lazygit-shell
+
+# Telemetry de Claude Code (IDs de cuenta y equipo)
+home/.claude/telemetry/
+
+# Claude Code: estado local volátil (bot, buddy, rm-guard)
+home/.claude/cc-plugin-buddy/buddies.json
+home/.claude/channels/telegram/bot.pid
+home/.claude/rm-guard/

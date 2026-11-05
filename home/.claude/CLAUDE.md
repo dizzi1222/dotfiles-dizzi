@@ -464,6 +464,7 @@ Path: `~/scripts/system_control.sh` (symlinked from `home/scripts/`)
 - **PR_CONCLUSION.md**: `/home/diego/dotfiles-dizzi/.github/PR_CONCLUSION.md` — Template para actualizaciones de PR (update brief, foco re-testing, notas)
 - **DMR-TEMPLATE.md**: `/home/diego/dotfiles-dizzi/.github/DMR-TEMPLATE.md` — Developer Merge Report: para developers externos que revisan y mergean PRs ajenos (análisis estructural, refactor, code review, post-merge checks)
 - **GOOGLE-CHATSPACE-FORMAT.md**: `/home/diego/dotfiles-dizzi/.github/google-chatspace-format.md` — Formato concreto de Google ChatSpace: negritas, bullets, títulos, códigos, enlaces
+- **TRACKERS-BITTORRENT.md**: `/home/diego/dotfiles-dizzi/.github/TRACKERS-BITTORRENT.md` — Fuentes de listas de trackers públicos (`ngosang/trackerslist` + `newtrackon.com`), cómo refrescarlas por `curl` y aplicarlas en Transmission (manual, se pierden al reiniciar) y qBittorrent (automático)
 - **ISSUE_TEMPLATE/**: `/home/diego/dotfiles-dizzi/.github/ISSUE_TEMPLATE/` — Plantillas de issues:
   - `1-epic.md` — Épicas
   - `2-feature.md` — Features
