@@ -1,6 +1,7 @@
 #!/bin/bash
-# autopress-menu (NixOS Wayland ver)
-# ydotool funciona en modo directo (sin daemon)
+# autopress-menu — lanzador para F9 / system_control.sh
+# Requiere ydotoold activo: ydotool >= 1.0 no tiene modo directo.
+# El propio autopress arranca el daemon bajo demanda (ensure_ydotoold).
 
 ~/.local/bin/autopress
 

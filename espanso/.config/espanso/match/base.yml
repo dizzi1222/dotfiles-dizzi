@@ -1,37 +1,55 @@
 matches:
+  # Agudos (con y sin mayúscula, sin propagate_case)
   - trigger: "''a"
     replace: "á"
-    propagate_case: true
+  - trigger: "''A"
+    replace: "Á"
   - trigger: "''e"
     replace: "é"
-    propagate_case: true
+  - trigger: "''E"
+    replace: "É"
   - trigger: "''i"
     replace: "í"
-    propagate_case: true
+  - trigger: "''I"
+    replace: "Í"
   - trigger: "''o"
     replace: "ó"
-    propagate_case: true
+  - trigger: "''O"
+    replace: "Ó"
   - trigger: "''u"
     replace: "ú"
-    propagate_case: true
+  - trigger: "''U"
+    replace: "Ú"
+
+  # Diéresis
   - trigger: "\"\"a"
     replace: "ä"
-    propagate_case: true
+  - trigger: "\"\"A"
+    replace: "Ä"
   - trigger: "\"\"e"
     replace: "ë"
-    propagate_case: true
+  - trigger: "\"\"E"
+    replace: "Ë"
   - trigger: "\"\"i"
     replace: "ï"
-    propagate_case: true
+  - trigger: "\"\"I"
+    replace: "Ï"
   - trigger: "\"\"o"
     replace: "ö"
-    propagate_case: true
+  - trigger: "\"\"O"
+    replace: "Ö"
   - trigger: "\"\"u"
     replace: "ü"
-    propagate_case: true
+  - trigger: "\"\"U"
+    replace: "Ü"
+
+  # Eñe
   - trigger: "''n"
     replace: "ñ"
-    propagate_case: true
+  - trigger: "''N"
+    replace: "Ñ"
+
+  # Sin distinción de caja
   - triggers: ["''s", "\"\"s"]
     replace: "ß"
   - triggers: ["''?", "\"\"?"]

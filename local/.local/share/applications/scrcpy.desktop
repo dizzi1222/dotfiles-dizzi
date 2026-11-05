@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=scrcpy
+Comment=Android screen mirroring
+Exec=env SDL_VIDEODRIVER=wayland /home/diego/.local/bin/scrcpy-android
+Icon=phone
+Categories=Utility;Network;
+Terminal=false
+StartupNotify=true

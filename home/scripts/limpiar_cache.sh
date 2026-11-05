@@ -155,9 +155,9 @@ while true; do
     ;;
   5)
     echo -e "\n${YELLOW}⚡ Limpiando ~/.cache completo [& journalctl, docker, electron]...${RESET}"
-    # -- Lo mas pesado
+    # -- Lo mas pesado (preserva ~/.cache/cheezyemu para no recompilar 3.6 GB de shaders)
     sudo rm -rf ~/.cache/waydroid-script/ 2>/dev/null || true
-    rm -rf ~/.cache/*
+    find ~/.cache -mindepth 1 -maxdepth 1 ! -name 'cheezyemu' -exec rm -rf {} + 2>/dev/null || true
     rm -rf ~/assets/
     rm -rf ~/.bun/install/cache/
     rm -rf $HOME/.docker/desktop/vms/ 2>/dev/null || true # ✅
