@@ -484,6 +484,10 @@ case "$ICON" in
   # PLasma Bazzite Desktop
   kitty -e sudo ~/scripts/bazzite-desktop-boot-entry.sh
   ;;
+"󰍹")
+  # Mueve Zen Browser al monitor Arzopa (requiere Desktop Mode / KWin)
+  ~/scripts/zen-to-arzopa.sh
+  ;;
 "🦙")
   if [ -f ~/instalar-ollamaCloud.sh ]; then
     kitty --hold -e ~/instalar-ollamaCloud.sh
