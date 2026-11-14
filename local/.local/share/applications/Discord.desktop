@@ -9,6 +9,7 @@ Name=Discord
 Exec=/home/diego/.local/bin/discord-open
 # Exec=discord --start-minimized
 Type=Application
+Categories=Network;Chat;
 StartupNotify=true
 Hidden=false
 Comment=Discord - https://discord.com
