@@ -1,0 +1,8 @@
+[wsl2]
+# Cap the WSL VM so it doesn't eat RAM games need (it was holding ~12 GB of cache).
+memory=2GB
+swap=0
+
+[experimental]
+# Give unused/cached memory back to Windows right away.
+autoMemoryReclaim=dropCache
