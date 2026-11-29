@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# scrcpy-hud — panel con los atajos de scrcpy (Super+F1 lo abre y lo cierra).
+#
+# Funciona en Hyprland, niri y Plasma (Wayland) y en Cinnamon (X11).
+# Usa una configuracion de eww propia en $XDG_RUNTIME_DIR, separada de la barra.
+# Si eww no esta o falla, muestra la lista con notify-send.
+#
+# Variables: SCRCPY_HUD_MONITOR (por defecto 0)
+set -uo pipefail
+
+export PATH="$HOME/.local/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
+
+DIR="${XDG_RUNTIME_DIR:-/tmp}/scrcpy-hud-$UID"
+MONITOR="${SCRCPY_HUD_MONITOR:-0}"
+
+# MOD = Alt izquierdo o Ctrl derecho (--shortcut-mod=lalt,rctrl)
+IZQUIERDA=(
+  "#Teléfono"
+  "MOD + H|Inicio"
+  "MOD + B|Atrás"
+  "MOD + M|Menú (Recientes en el Redmi)"
+  "MOD + S|Apps recientes"
+  "MOD + ↑ / ↓|Volumen"
+  "MOD + P|Botón de encendido"
+  "MOD + N|Abrir notificaciones"
+  "MOD + Mayús + N|Cerrar notificaciones"
+  "#Pantalla del móvil"
+  "MOD + O|Apagarla (sigue transmitiendo)"
+  "MOD + Mayús + O|Encenderla"
+  "MOD + R|Girar el teléfono"
+)
+DERECHA=(
+  "#Ventana"
+  "F11 / MOD + F|Pantalla completa"
+  "MOD + ← / →|Rotar solo la imagen"
+  "MOD + Z|Pausar o reanudar imagen"
+  "MOD + Mayús + R|Reiniciar el vídeo"
+  "Ctrl der + Q|Cerrar scrcpy"
+  "#Texto y teclado"
+  "MOD + C / X|Copiar / cortar en el móvil"
+  "MOD + V|Pegar desde el PC"
+  "MOD + Mayús + V|Pegar tecla a tecla"
+  "MOD + K|Distribución del teclado"
+  "#Ratón"
+  "Clic en la ventana|Capturar el ratón"
+  "Alt izq / Super|Soltarlo"
+)
+
+avisar() { command -v notify-send >/dev/null 2>&1 && notify-send -a "scrcpy" "$@"; }
+
+eww_hud() { eww -c "$DIR" "$@"; }
+
+abierto() {
+  [ -f "$DIR/eww.yuck" ] && command -v eww >/dev/null 2>&1 &&
+    eww_hud ping >/dev/null 2>&1
+}
+
+columna() {
+  local fila
+  printf '(box :orientation "v" :space-evenly false :class "col" :valign "start"\n'
+  for fila in "$@"; do
+    if [ "${fila:0:1}" = "#" ]; then
+      printf '  (label :class "titulo" :halign "start" :text "%s")\n' "${fila:1}"
+    else
+      printf '  (box :orientation "h" :space-evenly false\n'
+      printf '    (label :class "tecla" :halign "start" :xalign 0 :text "%s")\n' "${fila%%|*}"
+      printf '    (label :class "accion" :halign "start" :xalign 0 :text "%s"))\n' "${fila#*|}"
+    fi
+  done
+  printf ')\n'
+}
+
+generar() {
+  local extra
+  # Wayland: capa overlay, por encima de la pantalla completa.
+  # X11 (Cinnamon): ventana sin gestionar por encima del resto.
+  if [ "${XDG_SESSION_TYPE:-}" = "wayland" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    extra=':stacking "overlay" :exclusive false'
+  else
+    extra=':stacking "fg" :wm-ignore true'
+  fi
+
+  mkdir -p "$DIR" && chmod 700 "$DIR" || return 1
+  {
+    printf '(defwindow hud :monitor %s\n' "$MONITOR"
+    printf '  :geometry (geometry :x "0px" :y "0px" :width "900px" :anchor "center")\n'
+    printf '  %s\n' "$extra"
+    printf '  (box :orientation "v" :space-evenly false :class "panel"\n'
+    printf '    (label :class "cabecera" :halign "start" :text "Atajos de scrcpy")\n'
+    printf '    (label :class "nota" :halign "start" :text "MOD = Alt izquierdo o Ctrl derecho   ·   Super + F1 cierra")\n'
+    printf '    (box :orientation "h" :space-evenly true :spacing 24\n'
+    columna "${IZQUIERDA[@]}"
+    columna "${DERECHA[@]}"
+    printf ')))\n'
+  } >"$DIR/eww.yuck"
+
+  cat >"$DIR/eww.scss" <<'SCSS'
+* { all: unset; font-family: "JetBrainsMono NL", monospace; }
+.panel { background-color: rgba(20, 22, 27, 0.93); border-radius: 10px; padding: 22px 28px; }
+.cabecera { color: #ffffff; font-size: 22px; font-weight: bold; }
+.nota { color: #9aa4b2; font-size: 14px; margin-bottom: 6px; }
+.titulo { color: #6fb1ff; font-size: 15px; font-weight: bold; margin-top: 14px; margin-bottom: 4px; }
+.tecla { color: #ffffff; font-size: 14px; font-weight: bold; min-width: 190px; margin: 3px 0; }
+.accion { color: #c9d1dc; font-size: 14px; margin: 3px 0; }
+SCSS
+}
+
+texto_plano() {
+  local fila
+  for fila in "${IZQUIERDA[@]}" "${DERECHA[@]}"; do
+    if [ "${fila:0:1}" = "#" ]; then
+      printf '\n%s\n' "${fila:1}"
+    else
+      printf '%s: %s\n' "${fila%%|*}" "${fila#*|}"
+    fi
+  done
+}
+
+# Segunda pulsacion: cerrar
+if abierto; then
+  eww_hud kill >/dev/null 2>&1
+  exit 0
+fi
+
+if ! pgrep -x scrcpy >/dev/null 2>&1; then
+  avisar "scrcpy no está abierto" "Ábrelo y pulsa Super + F1 para ver los atajos."
+  exit 0
+fi
+
+if command -v eww >/dev/null 2>&1 && generar && eww_hud open hud >/dev/null 2>&1; then
+  # Cerrar el panel cuando scrcpy termine
+  (
+    while pgrep -x scrcpy >/dev/null 2>&1 && abierto; do sleep 2; done
+    abierto && eww_hud kill
+  ) >/dev/null 2>&1 &
+  disown
+else
+  abierto && eww_hud kill >/dev/null 2>&1
+  avisar -t 20000 "Atajos de scrcpy (MOD = Alt izq o Ctrl der)" "$(texto_plano)"
+fi
