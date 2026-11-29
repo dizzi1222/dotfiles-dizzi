@@ -391,6 +391,9 @@ _launch=Meta+Shift+Q
 [services][rofi-combi.desktop]
 _launch=Meta+Shift+Space
 
+[services][scrcpy-hud.desktop]
+_launch=Meta+F1
+
 [services][system-control.desktop]
 _launch=Meta+Z
 

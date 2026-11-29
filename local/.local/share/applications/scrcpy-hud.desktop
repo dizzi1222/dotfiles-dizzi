@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=scrcpy HUD (atajos)
+Comment=Panel con los atajos de scrcpy
+Exec=/home/diego/.local/bin/scrcpy-hud
+Icon=phone
+Categories=Utility;
+Terminal=false
+StartupNotify=false
