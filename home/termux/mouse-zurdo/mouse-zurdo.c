@@ -7,9 +7,11 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -47,7 +49,6 @@ static int open_mouse(void) {
         ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 &&
         ioctl(fd, EVIOCGBIT(EV_REL, sizeof rels), rels) >= 0 &&
         has_bit(keys, BTN_LEFT) && has_bit(rels, REL_X)) {
-      printf("mouse encontrado: %s\n", path);
       return fd;
     }
     close(fd);
@@ -106,6 +107,17 @@ static void forward(int src, int dst) {
   }
 }
 
+/* Espera un cambio en /dev/input (conexión del mouse) o, como máximo, 1 s. */
+static void wait_hotplug(int ino) {
+  char buf[4096];
+  struct pollfd pfd = {.fd = ino, .events = POLLIN};
+  if (ino < 0) {
+    sleep(1);
+  } else if (poll(&pfd, 1, 1000) > 0 && read(ino, buf, sizeof buf) < 0) {
+    usleep(200000);
+  }
+}
+
 static int selftest(void) {
   int ok = swap_button(BTN_LEFT) == BTN_RIGHT && swap_button(BTN_RIGHT) == BTN_LEFT &&
            swap_button(BTN_MIDDLE) == BTN_MIDDLE && swap_button(BTN_SIDE) == BTN_SIDE;
@@ -122,27 +134,42 @@ int main(int argc, char **argv) {
   sigaction(SIGINT, &sa, NULL);
   signal(SIGHUP, SIG_IGN);
 
+  /* IN_ATTRIB: ueventd ajusta los permisos justo después de crear el nodo. */
+  int ino = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+  if (ino >= 0 && inotify_add_watch(ino, "/dev/input", IN_CREATE | IN_ATTRIB) < 0) {
+    close(ino);
+    ino = -1;
+  }
+
+  int busy = 0; /* ya avisado de que otra app retiene el mouse */
   while (running) {
     int src = open_mouse();
     if (src >= 0) {
       wait_released(src);
-      int dst = create_virtual(src);
-      if (dst < 0) {
-        perror("uinput");
-        return 1;
-      }
+      /* Capturar primero: gana la carrera a otros mapeadores (p. ej. K2er). */
       if (ioctl(src, EVIOCGRAB, 1) < 0) {
-        perror("EVIOCGRAB");
-        return 1;
+        if (errno != EBUSY) {
+          perror("EVIOCGRAB");
+        } else if (!busy) {
+          puts("ocupado: otra app (¿K2er?) retiene el mouse; reintentando");
+          busy = 1;
+        }
+      } else {
+        int dst = create_virtual(src);
+        if (dst < 0) {
+          perror("uinput");
+        } else {
+          busy = 0;
+          puts("clic invertido: activo");
+          forward(src, dst);
+          ioctl(dst, UI_DEV_DESTROY);
+          close(dst);
+          puts("mouse liberado");
+        }
       }
-      puts("clic invertido: activo");
-      forward(src, dst);
-      ioctl(dst, UI_DEV_DESTROY);
-      close(dst);
       close(src);
-      puts("mouse liberado");
     }
-    if (running) sleep(3);
+    if (running) wait_hotplug(ino);
   }
   return 0;
 }

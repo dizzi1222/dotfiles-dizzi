@@ -31,7 +31,7 @@ kill_daemon() { remote 'pkill -x mouse-zurdo; sleep 1; true'; }
 watcher_alive() {
   local pid
   pid="$(cat "$PIDFILE" 2>/dev/null)" && [ -n "$pid" ] &&
-    tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'mouse-zurdo.sh watch'
+    [ -r "/proc/$pid/cmdline" ] && tr '\0' ' ' <"/proc/$pid/cmdline" | grep -q 'mouse-zurdo.sh watch'
 }
 stop_watcher() {
   if watcher_alive; then kill -- "-$(cat "$PIDFILE")" 2>/dev/null; fi
@@ -58,10 +58,11 @@ case "${1:-on}" in
     echo $$ >"$PIDFILE"
     while true; do
       if wait_device 10; then
-        kill_daemon
-        echo "$(date '+%F %T') daemon iniciado"
+        # Desacoplado (setsid): sobrevive si Android cierra Termux y el vigilante.
+        remote "pidof mouse-zurdo >/dev/null || (setsid $REMOTE >$REMOTE.log 2>&1 </dev/null &)"
+        echo "$(date '+%F %T') daemon en marcha"
         # Bloquea hasta que el daemon o la conexión ADB caen.
-        adb -s "$DEVICE" shell "exec $REMOTE" </dev/null
+        adb -s "$DEVICE" shell 'while pidof mouse-zurdo >/dev/null; do sleep 5; done' </dev/null
         echo "$(date '+%F %T') daemon caído, reintentando"
       fi
       sleep 2
@@ -75,7 +76,8 @@ case "${1:-on}" in
   status)
     if watcher_alive; then echo "vigilante: activo"; else echo "vigilante: apagado"; fi
     if wait_device 10 && [ -n "$(remote 'pidof mouse-zurdo')" ]; then echo "daemon: activo"; else echo "daemon: apagado"; fi
-    tail -n 5 "$LOG" 2>/dev/null
+    tail -n 3 "$LOG" 2>/dev/null
+    if [ -n "$DEVICE" ]; then remote "tail -n 3 $REMOTE.log 2>/dev/null"; fi
     ;;
   *)
     echo "Uso: $(basename "$0") [on|off|status]"
