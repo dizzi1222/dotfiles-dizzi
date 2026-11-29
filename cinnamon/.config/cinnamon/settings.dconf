@@ -39,7 +39,7 @@ gtk-theme='Colloid-Pink-Dark'
 toolkit-accessibility=true
 
 [desktop/keybindings]
-custom-list=['custom0', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'custom7', 'custom8', 'custom9', 'custom10', 'custom11', 'custom12', 'custom13', 'custom14', 'custom15', 'custom16', 'custom17', '__dummy__']
+custom-list=['custom0', 'custom1', 'custom2', 'custom3', 'custom4', 'custom5', 'custom6', 'custom7', 'custom8', 'custom9', 'custom10', 'custom11', 'custom12', 'custom13', 'custom14', 'custom15', 'custom16', 'custom17', 'custom18', '__dummy__']
 pointer-next-monitor=['<Super>comma']
 show-desklets=@as []
 
@@ -92,6 +92,11 @@ name='Rotacion de Monitor Vertical > Horizontal'
 binding=['<Primary><Shift>Escape']
 command='kitty -e btop'
 name='Kitty System Monitor Btop'
+
+[desktop/keybindings/custom-keybindings/custom18]
+binding=['<Super>F1']
+command='/home/diego/.local/bin/scrcpy-hud'
+name='scrcpy HUD'
 
 [desktop/keybindings/custom-keybindings/custom2]
 binding=['<Super>v']
