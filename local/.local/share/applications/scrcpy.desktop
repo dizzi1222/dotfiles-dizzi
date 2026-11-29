@@ -2,7 +2,7 @@
 Type=Application
 Name=scrcpy
 Comment=Android screen mirroring
-Exec=env SDL_VIDEODRIVER=wayland /home/diego/.local/bin/scrcpy-android --keyboard=uhid --mouse=uhid --max-size=1920 --fullscreen --render-fit=stretched --shortcut-mod=rctrl --audio-buffer=200 --video-bit-rate=4M
+Exec=env SDL_VIDEODRIVER=wayland /home/diego/.local/bin/scrcpy-android --keyboard=uhid --mouse=uhid --max-size=1920 --fullscreen --render-fit=stretched --shortcut-mod=lalt,rctrl --audio-buffer=200
 Icon=phone
 Categories=Utility;Network;
 Terminal=false
