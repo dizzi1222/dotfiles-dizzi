@@ -8,7 +8,7 @@
 | -------- | ------------------------------------------------------------------------------------------ |
 | `widget` | Abre el selector de Termux:Widget para crear un acceso de inicio (`TermuxCreateShortcutActivity`) |
 | `sonido` | Abre el Asistente de sonido de MIUI (volumen por aplicación)                               |
-| `home`   | [`miui-home.sh`](miui-home.sh): Home real de MIUI con el Ultra Ahorro activo (ADB + Lawnchair) |
+| `home`   | [`miui-home.sh`](miui-home.sh): Home real de MIUI con el Ultra Ahorro activo (ADB + Lawnchair; requiere depuración inalámbrica) |
 
 ## Atajos de Termux:Widget
 

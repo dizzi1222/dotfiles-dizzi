@@ -43,7 +43,7 @@ El setup completo (paso 15) los agrega a `~/.termux_aliases`. Detalle en [`home/
 |---|---|
 | `widget` | Abre el selector de Termux:Widget para crear un acceso de inicio (`TermuxCreateShortcutActivity`) |
 | `sonido` | Abre el Asistente de sonido de MIUI (volumen por aplicación) |
-| `home` | [`miui-home.sh`](home/termux/miui-home.sh): Home real de MIUI con el Ultra Ahorro activo (ADB + Lawnchair) |
+| `home` | [`miui-home.sh`](home/termux/miui-home.sh): Home real de MIUI con el Ultra Ahorro activo (ADB + Lawnchair; requiere depuración inalámbrica) |
 
 Los atajos de **Termux:Widget** reanudan la sesión anterior como los `.desktop` de `main`: `claude --resume`, `codex resume`, `opencode --continue`, Hermes `--continue` y `agy` vía [`agy-resume`](home/termux/agy-resume).
 
@@ -59,7 +59,7 @@ Los atajos de **Termux:Widget** reanudan la sesión anterior como los `.desktop`
 | [`audio-aplicaciones.sh`](home/termux/AUDIO-APLICACIONES.md) | Abre el control nativo de volumen por app de Xiaomi; funcionamiento confirmado en Redmi Note 9 Pro (`joyeuse`), MIUI 14 Global / Android 12, sin root ni Shizuku. |
 | `start_shizuku.sh` / `start_shizuku_enhanced.sh` | Iniciar Shizuku |
 | `ejecutar_comando_PIN_sin_ok.sh` | Ejecutar comando PIN sin OK manual |
-| `miui-home.sh` | Home real de MIUI con el Ultra Ahorro activo: conecta ADB, fuerza `com.miui.home` e instala/abre Lawnchair (alias `home`) |
+| `miui-home.sh` | Home real de MIUI con el Ultra Ahorro activo: conecta ADB, alterna Lawnchair para soltar el Home fijado por el Ultra Ahorro y fija `com.miui.home` (alias `home`) |
 | `agy-resume` | Abre agy y su selector `/resume` (port Termux del `agy-resume` de `main`) |
 
 ---
