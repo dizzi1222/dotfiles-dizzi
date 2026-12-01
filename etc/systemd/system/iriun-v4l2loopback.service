@@ -1,0 +1,26 @@
+# Fuente: ~/dotfiles-dizzi/etc/systemd/system/iriun-v4l2loopback.service
+# Instalar (copia, no symlink): pkexec ~/scripts/iriun/setup-iriun-v4l2loopback.sh
+#
+# Por qué existe: el initramfs de Bazzite se genera en el servidor (sin el /etc local)
+# y carga v4l2loopback con /usr/lib/modprobe.d/98-v4l2loopback.conf ("OBS Virtual
+# Camera"). Cuando aparece /etc el módulo ya está cargado, así que
+# /etc/modprobe.d/iriunwebcam-options.conf nunca se aplica e Iriun falla con
+# "Initialization failed. v4l2loopback missing". Esta unidad recarga el módulo tras el
+# switch-root, antes de cualquier sesión de usuario, y sólo si falta "Iriun Webcam".
+[Unit]
+Description=Recargar v4l2loopback con las opciones de Iriun Webcam
+After=systemd-modules-load.service
+Before=systemd-user-sessions.service display-manager.service
+ConditionPathExists=/etc/modprobe.d/iriunwebcam-options.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Se salta (sin marcar fallo) si ya existe un dispositivo "Iriun Webcam".
+ExecCondition=/bin/sh -c '! grep -qsx "Iriun Webcam" /sys/class/video4linux/video*/name'
+# Igual que el consejo de Iriun (rmmod + modprobe): sólo toca v4l2loopback, no videodev.
+ExecStart=/bin/sh -c 'if [ -d /sys/module/v4l2loopback ]; then /usr/sbin/rmmod v4l2loopback; fi'
+ExecStart=/usr/sbin/modprobe v4l2loopback
+
+[Install]
+WantedBy=multi-user.target
