@@ -814,6 +814,23 @@ SPEC
     fi
 
     rm -rf "$IRIUN_TMP"
+
+    # Fix de arranque: el initramfs de Bazzite carga v4l2loopback con las opciones
+    # de OBS ("OBS Virtual Camera") antes de leer /etc, e Iriun falla con
+    # "v4l2loopback missing". Instala iriun-v4l2loopback.service, que lo recarga
+    # tras el switch-root. Si Iriun aún no está desplegado (falta el reboot), la
+    # unidad queda habilitada y actúa en el próximo arranque.
+    IRIUN_FIX="$HOME/dotfiles-dizzi/home/scripts/iriun/setup-iriun-v4l2loopback.sh"
+    if [ -f "$IRIUN_FIX" ]; then
+      echo "  Instalando iriun-v4l2loopback.service (fix de arranque)…"
+      if sudo bash "$IRIUN_FIX" >/dev/null; then
+        echo "  ✓ Fix de arranque de Iriun instalado."
+      else
+        echo "  ⚠️  Falló el fix de arranque de Iriun. Reintenta: pkexec $IRIUN_FIX"
+      fi
+    else
+      echo "  ⚠️  No se encontró $IRIUN_FIX"
+    fi
   fi
 
   # =============================================================================
