@@ -4,6 +4,7 @@
 # Uso como hook Stop (lee el JSON del hook por stdin) o manual:
 #   echo "Hola" | agent-tts --text       # decir un texto (vuelve al instante, suena en segundo plano)
 #   echo "Hola" | agent-tts --text --sync  # igual, pero espera a que termine el audio (OpenCode Live)
+#   agent-tts --out voz.wav < texto.txt  # escribe un WAV y no suena (Hermes: tts.providers.agent-tts)
 #   agent-tts --stop                     # cortar la voz actual
 #   agent-tts --off | --on               # desactivar / activar (archivo ~/.claude/tts-live; sin él el hook no habla)
 #   agent-tts --live [off]               # lo usa /live: activa (o apaga) y reporta el backend
@@ -130,15 +131,17 @@ case "${1:-}" in
     exit 0 ;;
 esac
 
-TEXT_MODE=0; SYNC=0
-for arg in "$@"; do
-  case "$arg" in
+TEXT_MODE=0; SYNC=0; OUT=""; ARGS="$*"
+while (( $# )); do
+  case "$1" in
     --text) TEXT_MODE=1 ;;
     --sync) SYNC=1 ;;
+    --out)  OUT="${2:?agent-tts: --out necesita un archivo}"; TEXT_MODE=1; shift ;;
   esac
+  shift
 done
 
-log "llamado: ${*:-hook}"
+log "llamado: ${ARGS:-hook}"
 (( TEXT_MODE )) || [[ -f "$ON_FLAG" ]] || { log "omitido: /live apagado"; exit 0; }
 
 if (( TEXT_MODE )); then
@@ -191,9 +194,11 @@ def lang_of(s):
 # Idioma del texto sin comillas: fijo (es/en/de) o "auto" = el que domina en toda la respuesta
 base = os.environ.get("AGENT_TTS_BASE", "es")
 if base == "auto":
-    w = re.findall(r"[a-zäöüß']+", out.lower().replace("’", "'"))
-    n = {"es": sum(x in ES for x in w) + len(re.findall(r"[áéíóñ¿¡]", out, re.I)),
-         "en": sum(x in EN for x in w), "de": sum(x in DE for x in w) + 2 * len(re.findall(r"[äöß]", out, re.I))}
+    # Sin lo entrecomillado: en 'Repite: "Nice to meet you"' la base es el español, no la cita
+    unq = re.sub(r'"[^"]+"|“[^”]+”|«[^»]+»', " ", out)
+    w = re.findall(r"[a-zäöüß']+", unq.lower().replace("’", "'"))
+    n = {"es": sum(x in ES for x in w) + len(re.findall(r"[áéíóñ¿¡]", unq, re.I)),
+         "en": sum(x in EN for x in w), "de": sum(x in DE for x in w) + 2 * len(re.findall(r"[äöß]", unq, re.I))}
     base = max(n, key=n.get) if max(n.values()) > 0 else "es"
 if base not in ("es", "en", "de"): base = "es"
 segs = []
@@ -222,11 +227,8 @@ usable() { [[ -f "$1" && "$(jq -r '.audio.sample_rate // 22050' "$1.json" 2>/dev
 for m in MODEL_EN MODEL_DE MODEL_JA MODEL_KO; do usable "${!m}" || printf -v "$m" '%s' ""; done
 export MODEL MODEL_EN MODEL_DE MODEL_JA MODEL_KO SPEED SPEED_EN VOLUME_EN SPEAKER SPEAKER_JA
 
-stop_playback
-# Proceso desacoplado (grupo propio si hay setsid): el hook vuelve al instante y --stop lo corta.
-launcher=(nohup); command -v setsid >/dev/null && launcher=(setsid)
-"${launcher[@]}" bash -c '
-  # Un piper por segmento, todos al mismo flujo de audio
+# Reproductor: un piper por segmento, todos al mismo flujo de audio ("raw" = PCM a stdout, para --out)
+PLAY='
   speak() {
     while IFS=$(printf "\t") read -r lang seg; do
       m="$MODEL"; sp="$SPEED"; vol=1.0; spk=(); [ -n "$SPEAKER" ] && spk=(-s "$SPEAKER")
@@ -240,13 +242,39 @@ launcher=(nohup); command -v setsid >/dev/null && launcher=(setsid)
     done <<< "$1"
   }
   case "$1" in
+    raw)          speak "$2" ;;
     piper+aplay)  speak "$2" | aplay -q -r "$3" -f S16_LE -c 1 -t raw - ;;
     piper+paplay) speak "$2" | paplay --raw --rate="$3" --channels=1 --format=s16le ;;
     termux-tts)   while IFS=$(printf "\t") read -r lang seg; do termux-tts-speak -l "$lang" -r 1.0 "$seg" </dev/null; done <<< "$2" ;;
     espeak-ng)    while IFS=$(printf "\t") read -r lang seg; do
                     v=es-419; case "$lang" in en) v=en-us ;; de|ja|ko) v="$lang" ;; esac; espeak-ng -v "$v" -s 165 "$seg" </dev/null; done <<< "$2" ;;
-  esac
-' _ "$backend" "$text" "$rate" </dev/null >/dev/null 2>&1 &
+  esac'
+
+# --out: escribe un WAV sin sonar ni cortar la voz en curso; lo reproduce el agente (Hermes).
+if [[ -n "$OUT" ]]; then
+  if command -v piper >/dev/null && [[ -f "$MODEL" ]]; then
+    bash -c "$PLAY" _ raw "$text" "$rate" | python3 -c '
+import sys, wave
+pcm = sys.stdin.buffer.read()
+if not pcm: sys.exit("agent-tts: piper no generó audio")
+with wave.open(sys.argv[1], "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(int(sys.argv[2])); w.writeframes(pcm)
+' "$OUT" "$rate" || exit 1
+  elif command -v espeak-ng >/dev/null; then
+    # Respaldo sin piper: una sola voz, la del idioma base
+    v=es-419; case "$BASE_LANG" in en) v=en-us ;; de) v=de ;; esac
+    espeak-ng -v "$v" -s 165 -w "$OUT" "$(cut -f2 <<< "$text" | tr '\n' ' ')" || exit 1
+  else
+    echo "agent-tts: sin motor de voz (instala piper o espeak-ng)" >&2; exit 1
+  fi
+  log "archivo: $OUT base=$BASE_LANG chars=${#text}"
+  exit 0
+fi
+
+stop_playback
+# Proceso desacoplado (grupo propio si hay setsid): el hook vuelve al instante y --stop lo corta.
+launcher=(nohup); command -v setsid >/dev/null && launcher=(setsid)
+"${launcher[@]}" bash -c "$PLAY" _ "$backend" "$text" "$rate" </dev/null >/dev/null 2>&1 &
 pid=$!
 echo "$pid" > "$PIDFILE"
 log "hablando: backend=$backend base=$BASE_LANG sync=$SYNC chars=${#text}"
