@@ -381,7 +381,6 @@ Flujo: `feat/m3-cat-ui-global` → merge a → `feat/m3-cat-hub` → PR a `dev` 
 - Commits descriptivos con bullet points detallando cada cambio
 - Usar formato: `fix:|feat:|chore:` según corresponda
 - Incluir métricas cuando aplique (espacio liberado, tiempo, etc.)
-- Máximo 325 commits en el repo
 
 ## NixOS Config (thinkpad-x1e2)
 
