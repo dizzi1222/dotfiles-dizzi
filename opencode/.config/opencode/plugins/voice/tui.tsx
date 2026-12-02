@@ -7,13 +7,28 @@ import { homedir, platform, tmpdir } from "node:os"
 import { promisify } from "node:util"
 import { createSignal, Show } from "solid-js"
 
-type TVoiceBackend = "oauth" | "agy" | "codex"
+type TAcpAgent = "agy" | "codex" | "claude"
+type TVoiceBackend = "oauth" | TAcpAgent
 type TVoiceSttProvider = "faster-whisper" | "windows" | "openai" | "gemini"
+type TTtsEngine = "auto" | "agent-tts" | "espeak-ng"
+type TTtsLanguage = "es" | "en" | "de" | "ja" | "ko"
 
 interface IVoiceRouteProfile {
   provider: string
   model: string
   variant?: string
+}
+
+interface IVoiceTtsPreferences {
+  engine: TTtsEngine
+  /** Voz Piper por idioma; vacío = predeterminada de agent-tts. */
+  voices: Partial<Record<TTtsLanguage, string>>
+  /** Idioma del texto sin comillas: fijo o "auto" (deducido de la respuesta). */
+  language: "es" | "en" | "de" | "auto"
+  /** length-scale de Piper (<1 más rápido). */
+  speed: string
+  /** Lee en voz alta cada respuesta del chat (cualquier provider/modelo), sin necesidad de Live. */
+  readAloud: boolean
 }
 
 interface IVoicePreferences {
@@ -24,7 +39,11 @@ interface IVoicePreferences {
     model: string
     language: string
   }
+  tts: IVoiceTtsPreferences
 }
+
+/** Orden por defecto de agentes ACP cuando la ruta elegida falla y el fallback está permitido. */
+const ACP_AGENT_ORDER: TAcpAgent[] = ["claude", "agy", "codex"]
 
 const DEFAULT_VOICE_PREFERENCES: IVoicePreferences = {
   backend: "oauth",
@@ -32,8 +51,10 @@ const DEFAULT_VOICE_PREFERENCES: IVoicePreferences = {
     oauth: { provider: "openai", model: "gpt-5.6-luna", variant: "low" },
     agy: { provider: "antigravity", model: "gemini-3.8-flash-medium" },
     codex: { provider: "codex-app-server", model: "gpt-5.6-luna", variant: "max" },
+    claude: { provider: "claude-agent-acp", model: "sonnet", variant: "low" },
   },
   stt: { provider: process.env.PREFIX?.includes("com.termux") ? "gemini" : "faster-whisper", model: process.env.PREFIX?.includes("com.termux") ? "gemini-2.5-flash" : "small", language: "es" },
+  tts: { engine: "auto", voices: {}, language: "es", speed: "0.95", readAloud: false },
 }
 
 //Config
@@ -85,7 +106,7 @@ interface ILiveVoiceState {
   responseParts: ILiveTextPart[]
   pendingTranscript: string
   context: any
-  fallbackAgent: "agy" | "codex" | null
+  fallbackAgent: TAcpAgent | null
   fallbackHistory: Array<{ role: "user" | "assistant"; text: string }>
   acpChild: ChildProcess | null
   acpClient: IAcpClient | null
@@ -94,7 +115,7 @@ interface ILiveVoiceState {
 }
 
 interface IAcpClient {
-  agent: "agy" | "codex"
+  agent: TAcpAgent
   child: ChildProcess
   buffer: string
   stderr: string
@@ -162,6 +183,7 @@ let updateLiveStatusView: (view: ILiveStatusView) => void = () => {}
 function voiceBackendLabel(backend: TVoiceBackend): string {
   if (backend === "agy") return "AGY ACP"
   if (backend === "codex") return "Codex app-server"
+  if (backend === "claude") return "Claude Agent ACP"
   return "OpenCode"
 }
 
@@ -178,6 +200,7 @@ async function configureVoiceRoute(context: any): Promise<void> {
       { title: "OpenCode", value: "oauth", description: "Providers y modelos configurados en OpenCode." },
       { title: "AGY ACP", value: "agy", description: "Sesión persistente de Antigravity ACP." },
       { title: "Codex app-server", value: "codex", description: "Codex oficial por JSON-RPC; no usa codex-acp." },
+      { title: "Claude Agent ACP", value: "claude", description: "claude-agent-acp con tu cuenta de Claude Code; herramientas con permiso rechazadas." },
     ],
   }) as TVoiceBackend | undefined
   if (!backend) return
@@ -189,6 +212,11 @@ async function configureVoiceRoute(context: any): Promise<void> {
     next.backend = "oauth"
     next.routes.oauth = response
     await saveVoiceConfiguration(context, next)
+    return
+  }
+
+  if (backend === "claude") {
+    await configureClaudeVoiceRoute(context)
     return
   }
 
@@ -237,6 +265,245 @@ async function configureVoiceRoute(context: any): Promise<void> {
     "Voz",
     6000,
   )
+}
+
+//ClaudeRoute
+interface IAcpSelectOption {
+  value: string
+  name: string
+  description?: string
+}
+
+/** Modelos/esfuerzos conocidos si claude-agent-acp no responde al sondeo. */
+const CLAUDE_ACP_FALLBACK_OPTIONS: Record<"model" | "effort", IAcpSelectOption[]> = {
+  model: [
+    { value: "sonnet", name: "Sonnet 5.5" },
+    { value: "haiku", name: "Haiku 5.5" },
+    { value: "opus", name: "Opus 5.5" },
+    { value: "fable", name: "Fable 5.2" },
+  ],
+  effort: ["default", "low", "medium", "high", "xhigh", "max"].map(value => ({ value, name: value })),
+}
+
+/**
+ * Abre una sesión efímera de claude-agent-acp (initialize + session/new, sin prompt ni coste)
+ * y devuelve las opciones `model` y `effort` que expone la cuenta de Claude Code.
+ */
+function probeClaudeAcpOptions(timeoutMs = 20000): Promise<Record<"model" | "effort", IAcpSelectOption[]>> {
+  return new Promise((resolve, reject) => {
+    const executable = acpExecutable("claude")
+    if (!executable) {
+      reject(new Error("No encuentro claude-agent-acp (npm i -g @agentclientprotocol/claude-agent-acp)"))
+      return
+    }
+    const child = spawn(executable, acpArgs("claude"), {
+      cwd: process.cwd(),
+      env: process.env,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: IS_WINDOWS,
+    })
+    let buffer = ""
+    let settled = false
+    const finish = (error: Error | null, value?: Record<"model" | "effort", IAcpSelectOption[]>) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.kill("SIGTERM")
+      if (error) reject(error)
+      else resolve(value!)
+    }
+    const timer = setTimeout(() => finish(new Error("claude-agent-acp no respondió a tiempo")), timeoutMs)
+    const send = (id: number, method: string, params: Record<string, unknown>) =>
+      child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`)
+    child.stdout?.on("data", (chunk: Buffer) => {
+      const lines = `${buffer}${chunk.toString()}`.split("\n")
+      buffer = lines.pop() ?? ""
+      for (const line of lines) {
+        let message: any
+        try { message = JSON.parse(line) } catch { continue }
+        if (message?.error) finish(new Error(message.error.message ?? "claude-agent-acp falló"))
+        if (message?.id === 1) send(2, "session/new", { cwd: process.cwd(), mcpServers: [] })
+        if (message?.id === 2) {
+          const options: any[] = message.result?.configOptions ?? []
+          const pick = (id: string) => (options.find(option => option.id === id)?.options ?? []) as IAcpSelectOption[]
+          const model = pick("model")
+          const effort = pick("effort")
+          finish(null, {
+            model: model.length ? model : CLAUDE_ACP_FALLBACK_OPTIONS.model,
+            effort: effort.length ? effort : CLAUDE_ACP_FALLBACK_OPTIONS.effort,
+          })
+        }
+      }
+    })
+    child.once("error", error => finish(error))
+    child.once("close", code => finish(new Error(`claude-agent-acp terminó con code=${code}`)))
+    send(1, "initialize", {
+      protocolVersion: 1,
+      clientCapabilities: {},
+      clientInfo: { name: "opencode-voice", version: "0.5.0" },
+    })
+  })
+}
+
+/** Configura Claude Agent ACP: Modelo -> Esfuerzo, leyendo las opciones reales de la cuenta. */
+async function configureClaudeVoiceRoute(context: any): Promise<void> {
+  toast(context, "Consultando modelos de Claude Agent…", "info", "Voz", 2500)
+  let options = CLAUDE_ACP_FALLBACK_OPTIONS
+  try {
+    options = await probeClaudeAcpOptions()
+  } catch (error) {
+    toast(context, `Uso la lista local de modelos: ${(error as Error).message}`, "warning", "Voz", 5000)
+  }
+  const saved = voicePreferences.routes.claude
+  const model = await context.ui.dialog.select({
+    title: "Claude Agent ACP · Modelo",
+    current: saved.model,
+    options: options.model.map(option => ({ title: option.name, value: option.value, description: option.description ?? option.value })),
+  }) as string | undefined
+  if (!model) return
+  const variant = await context.ui.dialog.select({
+    title: "Claude Agent ACP · Esfuerzo",
+    current: saved.variant ?? "default",
+    options: options.effort.map(option => ({ title: option.name, value: option.value })),
+  }) as string | undefined
+  if (!variant) return
+
+  const next = cloneVoicePreferences()
+  next.backend = "claude"
+  next.routes.claude = { provider: "claude-agent-acp", model, variant }
+  voicePreferences = next
+  state.voiceBackend = "claude"
+  await persistVoicePreferences(next)
+  const active = state.live.active ? " Se aplicará al iniciar Live de nuevo." : ""
+  toast(context, `Claude Agent ACP · ${model} · ${variant}.${active}`, "success", "Voz", 6000)
+}
+
+//TtsConfig
+const TTS_LANGUAGE_NAMES: Record<TTtsLanguage, string> = {
+  es: "español", en: "inglés", de: "alemán", ja: "japonés", ko: "coreano",
+}
+
+interface IAgentTtsVoice {
+  installed: boolean
+  language: TTtsLanguage
+  voice: string
+  description: string
+}
+
+/** Lee el catálogo de voces de agent-tts (fuente única, sin duplicarlo aquí). */
+function listAgentTtsVoices(): IAgentTtsVoice[] {
+  const executable = resolveExecutable("agent-tts")
+  if (!executable) return []
+  const result = spawnSync(executable, ["--voices-tsv"], { encoding: "utf8", timeout: 10000 })
+  if (result.status !== 0) return []
+  return String(result.stdout ?? "").split("\n").filter(Boolean).map(line => {
+    const [installed, language, voice, description] = line.split("\t")
+    return { installed: installed === "1", language: language as TTtsLanguage, voice, description: description ?? "" }
+  })
+}
+
+/** Guarda solo la parte TTS de las preferencias. */
+async function saveTtsPreferences(context: any, tts: IVoiceTtsPreferences, message: string): Promise<void> {
+  const next = cloneVoicePreferences()
+  next.tts = tts
+  voicePreferences = next
+  await persistVoicePreferences(next)
+  toast(context, message, "success", "Voz", 3500)
+}
+
+/** Configura el TTS de Live: Motor -> (voz por idioma, idioma base, velocidad, prueba). */
+async function configureVoiceTts(context: any): Promise<void> {
+  const hasAgentTts = Boolean(resolveExecutable("agent-tts"))
+  const engine = await context.ui.dialog.select({
+    title: "Voz TTS · Motor",
+    current: voicePreferences.tts.engine,
+    options: [
+      { title: "Automático", value: "auto", description: "agent-tts (Piper) si existe; si no, espeak-ng / TTS del sistema." },
+      { title: "agent-tts (Piper)", value: "agent-tts", description: hasAgentTts ? "Voces neuronales por idioma; compartido con Claude Code." : "No encontrado en PATH." },
+      { title: "espeak-ng", value: "espeak-ng", description: "Voz sintética clásica, una sola voz." },
+    ],
+  }) as TTtsEngine | undefined
+  if (!engine) return
+  if (engine !== voicePreferences.tts.engine) {
+    await saveTtsPreferences(context, { ...voicePreferences.tts, engine }, `TTS: ${engine}.`)
+  }
+  if (engine === "espeak-ng" || !hasAgentTts) return
+
+  for (;;) {
+    const tts = voicePreferences.tts
+    const catalog = listAgentTtsVoices()
+    const languages = [...new Set(catalog.map(entry => entry.language))]
+    const action = await context.ui.dialog.select({
+      title: "Voz TTS · Ajustes (Esc para salir)",
+      options: [
+        ...languages.map(language => ({
+          title: `Voz ${TTS_LANGUAGE_NAMES[language] ?? language}`,
+          value: `voice:${language}`,
+          description: tts.voices[language] ?? "predeterminada de agent-tts",
+        })),
+        { title: "Idioma base", value: "language", description: `${tts.language} · texto sin comillas` },
+        { title: "Velocidad", value: "speed", description: `length-scale ${tts.speed}` },
+        { title: "Probar voz", value: "test", description: "Lee una frase de ejemplo con la configuración actual." },
+      ],
+    }) as string | undefined
+    if (!action) return
+
+    if (action.startsWith("voice:")) {
+      const language = action.slice("voice:".length) as TTtsLanguage
+      const voice = await context.ui.dialog.select({
+        title: `Voz ${TTS_LANGUAGE_NAMES[language] ?? language}`,
+        current: tts.voices[language] ?? "__default__",
+        options: [
+          { title: "Predeterminada de agent-tts", value: "__default__" },
+          ...catalog.filter(entry => entry.language === language).map(entry => ({
+            title: `${entry.installed ? "✔" : "○"} ${entry.voice}`,
+            value: entry.voice,
+            description: entry.installed ? entry.description : `${entry.description} · instalar: agent-tts --install ${entry.voice}`,
+          })),
+        ],
+      }) as string | undefined
+      if (!voice) continue
+      const entry = catalog.find(item => item.voice === voice)
+      if (entry && !entry.installed) {
+        toast(context, `Primero instala la voz: agent-tts --install ${voice}`, "warning", "Voz", 7000)
+        continue
+      }
+      const voices = { ...tts.voices }
+      if (voice === "__default__") delete voices[language]
+      else voices[language] = voice
+      await saveTtsPreferences(context, { ...tts, voices }, `Voz ${language}: ${voice === "__default__" ? "predeterminada" : voice}.`)
+    } else if (action === "language") {
+      const language = await context.ui.dialog.select({
+        title: "Idioma base del TTS",
+        current: tts.language,
+        options: [
+          { title: "Automático", value: "auto", description: "Deduce el idioma dominante de cada respuesta." },
+          { title: "Español", value: "es" },
+          { title: "Inglés", value: "en" },
+          { title: "Alemán", value: "de" },
+        ],
+      }) as IVoiceTtsPreferences["language"] | undefined
+      if (language) await saveTtsPreferences(context, { ...tts, language }, `Idioma base TTS: ${language}.`)
+    } else if (action === "speed") {
+      const speed = await context.ui.dialog.select({
+        title: "Velocidad del TTS",
+        current: tts.speed,
+        options: [
+          { title: "Rápida", value: "0.8" },
+          { title: "Algo rápida", value: "0.88" },
+          { title: "Normal", value: "0.95" },
+          { title: "Pausada", value: "1.1" },
+        ],
+      }) as string | undefined
+      if (speed) await saveTtsPreferences(context, { ...tts, speed }, `Velocidad TTS: ${speed}.`)
+    } else if (action === "test") {
+      try {
+        await speakAssistantResponse('Hola, así suena la voz de Live. And this is "an English sentence" too.')
+      } catch (error) {
+        toast(context, `Prueba TTS: ${(error as Error).message}`, "error", "Voz", 6000)
+      }
+    }
+  }
 }
 
 type VoiceChatModel = {
@@ -363,26 +630,32 @@ async function configureVoiceStt(context: any): Promise<void> {
   }) as string | undefined
   if (!model) return
 
-  const response = await selectOpenCodeVoiceProfile(context)
-  if (!response) return
+  // La ruta de respuestas se configura aparte (área "Ruta de respuestas"): aquí solo STT.
   const next = cloneVoicePreferences()
   next.stt = { provider, model, language: next.stt.language || "es" }
-  next.backend = "oauth"
-  next.routes.oauth = response
   await saveVoiceConfiguration(context, next)
 }
 
-/** Abre el selector de ruta o el selector de STT. */
+/** Abre una de las cuatro áreas de configuración de voz. */
 async function configureVoiceBackend(context: any): Promise<void> {
+  const tts = voicePreferences.tts
   const area = await context.ui.dialog.select({
     title: "Configuración de voz",
     options: [
-      { title: "Ruta de respuestas", value: "route", description: "Motor -> Provider -> Modelo -> Variante." },
-      { title: "Transcripción STT", value: "stt", description: "Motor y modelo STT, luego provider, modelo y variant de respuesta." },
+      { title: "Ruta de respuestas", value: "route", description: "Motor (OpenCode, AGY, Codex, Claude Agent) -> Modelo -> Variante." },
+      { title: "Transcripción STT", value: "stt", description: "Motor y modelo de reconocimiento de voz." },
+      { title: "Voz TTS", value: "tts", description: `Motor ${tts.engine} · idioma ${tts.language} · voces por idioma (agent-tts).` },
+      {
+        title: `Leer respuestas en voz alta: ${tts.readAloud ? "ON" : "OFF"}`,
+        value: "read",
+        description: "Lee cada respuesta del chat con las mismas voces, sea cual sea el provider/modelo. También: /voice-read.",
+      },
     ],
-  }) as "route" | "stt" | undefined
+  }) as "route" | "stt" | "tts" | "read" | undefined
   if (area === "route") await configureVoiceRoute(context)
   if (area === "stt") await configureVoiceStt(context)
+  if (area === "tts") await configureVoiceTts(context)
+  if (area === "read") await toggleReadAloud(context)
 }
 
 //AudioTools
@@ -989,7 +1262,7 @@ function publishLiveStatus(): void {
     muted: state.live.muted,
     phase: state.live.phase,
     route: state.live.fallbackAgent
-      ? state.live.fallbackAgent === "agy" ? "AGY ACP" : "Codex app-server"
+      ? acpAgentLabel(state.live.fallbackAgent)
       : `${voiceBackendLabel(state.live.voiceBackend)} · ${profile.model}${profile.variant ? `/${profile.variant}` : ""}`,
     startedAt: state.live.startedAt,
     updatedAt: Date.now(),
@@ -1193,8 +1466,54 @@ async function handleLiveTranscript(
   }
 }
 
-/** Sintetiza la respuesta con eSpeak NG, PulseAudio, SAPI de Windows o el TTS nativo de Termux. */
+/** Devuelve agent-tts si el motor TTS elegido lo permite (auto/agent-tts) y existe en PATH. */
+function findAgentTts(): string | null {
+  const engine = voicePreferences.tts.engine
+  if (engine === "espeak-ng") return null
+  if (engine === "auto" && (IS_WINDOWS || IS_TERMUX)) return null
+  return resolveExecutable(process.env.OPENCODE_AGENT_TTS_BIN ?? "agent-tts")
+}
+
+/** Traduce las preferencias TTS a las variables AGENT_TTS_* que entiende agent-tts. */
+function agentTtsEnv(): NodeJS.ProcessEnv {
+  const tts = voicePreferences.tts
+  const env: NodeJS.ProcessEnv = { ...AUDIO_ENV, AGENT_TTS_LANG: tts.language, AGENT_TTS_SPEED: tts.speed }
+  const keys: Record<TTtsLanguage, string> = {
+    es: "AGENT_TTS_VOICE", en: "AGENT_TTS_VOICE_EN", de: "AGENT_TTS_VOICE_DE",
+    ja: "AGENT_TTS_VOICE_JA", ko: "AGENT_TTS_VOICE_KO",
+  }
+  for (const [language, voice] of Object.entries(tts.voices)) {
+    if (voice) env[keys[language as TTtsLanguage]] = voice
+  }
+  return env
+}
+
+/** Habla con agent-tts y espera a que termine el audio (--sync) para que Live no se escuche a sí mismo. */
+async function speakWithAgentTts(executable: string, text: string): Promise<void> {
+  const child = spawn(executable, ["--text", "--sync"], {
+    env: agentTtsEnv(),
+    stdio: ["pipe", "ignore", "pipe"],
+  })
+  state.live.speaker = child
+  state.live.speakerPlayer = null
+  try {
+    const closed = waitForAudioProcess(child, "agent-tts")
+    child.stdin?.end(text)
+    await closed
+  } finally {
+    if (state.live.speaker === child) state.live.speaker = null
+  }
+}
+
+/** Sintetiza la respuesta con agent-tts (Piper), eSpeak NG, PulseAudio, SAPI de Windows o el TTS de Termux. */
 async function speakAssistantResponse(text: string): Promise<void> {
+  const agentTts = findAgentTts()
+  if (agentTts) {
+    // agent-tts limpia el Markdown y separa idiomas por su cuenta: se le pasa el texto original.
+    if (text.trim()) await speakWithAgentTts(agentTts, text)
+    return
+  }
+
   const speaker = findSpeaker()
   if (!speaker) throw new Error("Falta espeak-ng, termux-tts-speak o PowerShell")
 
@@ -1411,6 +1730,69 @@ function handleLiveInterrupted(context: any, event: any): void {
   }
 }
 
+//ReadAloud
+/** Respuesta en curso de la sesión visible cuando la lectura en voz alta está activa (fuera de Live). */
+const readAloud: { sessionID: string | null; parts: ILiveTextPart[] } = { sessionID: null, parts: [] }
+
+/** Acumula el texto de la respuesta del chat, de cualquier provider/modelo de OpenCode. */
+function collectReadAloud(context: any, event: any, complete: boolean): void {
+  if (!voicePreferences.tts.readAloud || state.live.active || state.live.starting) return
+  const sessionID = event?.data?.sessionID
+  if (typeof sessionID !== "string" || sessionID !== getSessionID(context)) return
+  if (readAloud.sessionID !== sessionID) {
+    readAloud.sessionID = sessionID
+    readAloud.parts = []
+  }
+  const { assistantMessageID, ordinal, text, delta } = event.data
+  const incoming = complete ? text : delta
+  if (typeof assistantMessageID !== "string" || typeof ordinal !== "number" || typeof incoming !== "string") return
+  const part = readAloud.parts.find(item => item.messageID === assistantMessageID && item.ordinal === ordinal)
+  if (part) part.text = complete ? incoming : part.text + incoming
+  else readAloud.parts.push({ messageID: assistantMessageID, ordinal, text: incoming })
+}
+
+/** Lee la última respuesta al quedar la sesión inactiva; una respuesta nueva corta la anterior. */
+function finishReadAloud(context: any, event: any): void {
+  const sessionID = event?.data?.sessionID
+  if (!voicePreferences.tts.readAloud || state.live.active || sessionID !== readAloud.sessionID) return
+  const lastMessageID = readAloud.parts.at(-1)?.messageID
+  const response = readAloud.parts
+    .filter(part => part.messageID === lastMessageID)
+    .sort((left, right) => left.ordinal - right.ordinal)
+    .map(part => part.text)
+    .join("\n")
+  readAloud.parts = []
+  if (!response.trim()) return
+
+  const agentTts = findAgentTts()
+  if (agentTts) {
+    // Sin --sync: agent-tts suena en segundo plano y no bloquea la TUI.
+    const child = spawn(agentTts, ["--text"], { env: agentTtsEnv(), stdio: ["pipe", "ignore", "ignore"] })
+    child.once("error", error => toast(context, `Lectura en voz alta: ${error.message}`, "error", "Voz", 5000))
+    child.stdin?.end(response)
+    return
+  }
+  void speakAssistantResponse(response).catch(error =>
+    toast(context, `Lectura en voz alta: ${(error as Error).message}`, "error", "Voz", 5000))
+}
+
+/** Activa o desactiva la lectura en voz alta de las respuestas del chat. */
+async function toggleReadAloud(context: any): Promise<void> {
+  const readAloudOn = !voicePreferences.tts.readAloud
+  await saveTtsPreferences(
+    context,
+    { ...voicePreferences.tts, readAloud: readAloudOn },
+    readAloudOn
+      ? "Lectura en voz alta activada: leeré cada respuesta del chat con cualquier modelo."
+      : "Lectura en voz alta desactivada.",
+  )
+  if (!readAloudOn) {
+    readAloud.parts = []
+    const agentTts = resolveExecutable("agent-tts")
+    if (agentTts) spawn(agentTts, ["--stop"], { stdio: "ignore" }).once("error", () => {})
+  }
+}
+
 /** Conserva solo los seis intercambios recientes para el contexto de ACP. */
 function rememberLiveExchange(userText: string, assistantText: string): void {
   const history = state.live.fallbackHistory
@@ -1418,12 +1800,34 @@ function rememberLiveExchange(userText: string, assistantText: string): void {
   if (history.length > 12) history.splice(0, history.length - 12)
 }
 
-function acpExecutable(agent: "agy" | "codex"): string | null {
+function acpExecutable(agent: TAcpAgent): string | null {
+  if (agent === "claude") return resolveExecutable(process.env.OPENCODE_CLAUDE_ACP_BIN ?? "claude-agent-acp")
   return resolveExecutable(agent === "agy" ? "agy" : "codex")
 }
 
-function acpArgs(agent: "agy" | "codex"): string[] {
+function acpArgs(agent: TAcpAgent): string[] {
+  if (agent === "claude") return []
   return agent === "agy" ? ["acp"] : ["app-server", "--listen", "stdio://"]
+}
+
+/** agy y claude hablan ACP estándar (session/*); codex usa su app-server (thread/turn). */
+function isStandardAcp(agent: TAcpAgent): boolean {
+  return agent !== "codex"
+}
+
+/** Etiqueta visible de un agente ACP. */
+function acpAgentLabel(agent: TAcpAgent): string {
+  return voiceBackendLabel(agent)
+}
+
+/** Responde a peticiones que el agente hace al cliente; Live nunca concede permisos de herramientas. */
+function answerAcpAgentRequest(client: IAcpClient, message: any): void {
+  if (message.method === "session/request_permission") {
+    client.child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { outcome: { outcome: "cancelled" } } })}\n`)
+    voiceLog("acp_permission_denied", { route: client.agent, tool: message.params?.toolCall?.title })
+    return
+  }
+  client.child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `Método no soportado por opencode-voice: ${message.method}` } })}\n`)
 }
 
 function sendAcpNotification(client: IAcpClient, method: string, params: Record<string, unknown>): void {
@@ -1442,7 +1846,11 @@ function rejectAcpClient(client: IAcpClient, error: Error): void {
 }
 
 function handleAcpMessage(client: IAcpClient, message: any): void {
-  if (client.agent === "agy" && message?.method === "session/update") {
+  if (typeof message?.method === "string" && message.id !== undefined && message.id !== null) {
+    answerAcpAgentRequest(client, message)
+    return
+  }
+  if (isStandardAcp(client.agent) && message?.method === "session/update") {
     const update = message.params?.update
     if (update?.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") {
       client.responseText += update.content.text ?? ""
@@ -1479,9 +1887,12 @@ function acpRequest(client: IAcpClient, method: string, params: Record<string, u
   })
 }
 
-async function createAcpClient(agent: "agy" | "codex"): Promise<IAcpClient> {
+async function createAcpClient(agent: TAcpAgent): Promise<IAcpClient> {
   const executable = acpExecutable(agent)
-  if (!executable) throw new Error(`No encuentro el ejecutable ${agent === "agy" ? "agy" : "codex app-server"}`)
+  if (!executable) {
+    const names: Record<TAcpAgent, string> = { agy: "agy", codex: "codex app-server", claude: "claude-agent-acp" }
+    throw new Error(`No encuentro el ejecutable ${names[agent]}`)
+  }
 
   const acpEnv: NodeJS.ProcessEnv = { ...process.env }
   delete acpEnv.OPENAI_API_KEY
@@ -1511,7 +1922,7 @@ async function createAcpClient(agent: "agy" | "codex"): Promise<IAcpClient> {
   state.live.acpClient = client
   voiceLog("transport_start", {
     route: agent,
-    transport: agent === "agy" ? "acp" : "app-server",
+    transport: isStandardAcp(agent) ? "acp" : "app-server",
     model: voicePreferences.routes[agent].model,
     variant: voicePreferences.routes[agent].variant,
   })
@@ -1562,6 +1973,32 @@ async function createAcpClient(agent: "agy" | "codex"): Promise<IAcpClient> {
         })
       }
       voiceLog("agy_session_started", { sessionID: client.sessionID, model: voicePreferences.routes.agy.model })
+    } else if (agent === "claude") {
+      const profile = voicePreferences.routes.claude
+      const session = await acpRequest(client, "session/new", {
+        cwd: state.live.context?.directory ?? process.cwd(),
+        mcpServers: [],
+      }, 30000)
+      client.sessionID = session.sessionId
+      await acpRequest(client, "session/set_config_option", {
+        sessionId: client.sessionID,
+        configId: "model",
+        value: profile.model,
+      })
+      // Modo "default" (Manual): toda herramienta que pida permiso se rechaza en answerAcpAgentRequest.
+      // No se usa "plan": Claude Code cambia ahí a su modelo de planificación e ignora el elegido.
+      // Hay que fijarlo siempre porque ~/.claude/settings.json arranca en bypassPermissions.
+      // Si la versión del adapter no acepta modo/esfuerzo, se sigue con sus defaults.
+      const optional: Array<[string, string]> = [["mode", "default"]]
+      if (profile.variant && profile.variant !== "default") optional.push(["effort", profile.variant])
+      for (const [configId, value] of optional) {
+        try {
+          await acpRequest(client, "session/set_config_option", { sessionId: client.sessionID, configId, value })
+        } catch (error) {
+          voiceLog("claude_config_skipped", { configId, value, error: (error as Error).message })
+        }
+      }
+      voiceLog("claude_session_started", { sessionID: client.sessionID, model: profile.model, variant: profile.variant })
     } else {
       const profile = voicePreferences.routes.codex
       const thread = await acpRequest(client, "thread/start", {
@@ -1593,14 +2030,14 @@ async function closeAcpClient(): Promise<void> {
 }
 
 /** Ejecuta múltiples turnos en una sola sesión ACP/app-server durante F4. */
-async function runAcpVoiceTurn(agent: "agy" | "codex", text: string): Promise<string> {
+async function runAcpVoiceTurn(agent: TAcpAgent, text: string): Promise<string> {
   let client = state.live.acpClient
   if (!client || client.agent !== agent) {
     if (client) await closeAcpClient()
     client = await createAcpClient(agent)
   }
   client.responseText = ""
-  if (agent === "agy") {
+  if (isStandardAcp(agent)) {
     await acpRequest(client, "session/prompt", {
       sessionId: client.sessionID,
       prompt: [{ type: "text", text: `Responde de forma conversacional, breve y en español. No uses herramientas.\n\n${text}` }],
@@ -1632,11 +2069,12 @@ async function runAcpVoiceTurn(agent: "agy" | "codex", text: string): Promise<st
 /** Ejecuta la ruta ACP/app-server seleccionada y mantiene fallback explícito. */
 async function speakAcpFallback(context: any, text: string): Promise<void> {
   const live = state.live
-  const preferredAgent = live.fallbackAgent
-    ?? (live.voiceBackend === "codex" ? "codex" : "agy")
+  const preferredAgent: TAcpAgent = live.fallbackAgent
+    ?? (live.voiceBackend === "oauth" ? "agy" : live.voiceBackend)
   const allowFallback = process.env.OPENCODE_VOICE_ALLOW_FALLBACK === "1"
-  const agents: Array<"agy" | "codex"> = allowFallback
-    ? preferredAgent === "codex" ? ["codex", "agy"] : ["agy", "codex"]
+  // Con fallback: la ruta elegida primero y después el resto en orden claude -> agy -> codex.
+  const agents: TAcpAgent[] = allowFallback
+    ? [preferredAgent, ...ACP_AGENT_ORDER.filter(agent => agent !== preferredAgent)]
     : [preferredAgent]
   let lastError: Error | null = null
 
@@ -1656,18 +2094,18 @@ async function speakAcpFallback(context: any, text: string): Promise<void> {
     rememberLiveExchange(text, response)
     live.phase = "speaking"
     publishLiveStatus()
-    toast(context, `Live responde con ${agent === "agy" ? "AGY ACP" : "Codex app-server"}`, "info", "Voz", 3500)
+    toast(context, `Live responde con ${acpAgentLabel(agent)}`, "info", "Voz", 3500)
     await speakAssistantResponse(response)
     return
   }
 
-  throw lastError ?? new Error("AGY ACP y Codex ACP no están disponibles")
+  throw lastError ?? new Error(`${agents.map(acpAgentLabel).join(", ")} no están disponibles`)
 }
 
 /** Inicia Live continuo en la ruta de voz seleccionada. */
 async function startLive(context: any): Promise<void> {
   const live = state.live
-  let startupFallbackAgent: "agy" | "codex" | null = null
+  let startupFallbackAgent: TAcpAgent | null = null
   if (live.active || live.starting) return
 
   const sessionID = getSessionID(context)
@@ -1684,9 +2122,10 @@ async function startLive(context: any): Promise<void> {
     return
   }
 
-  const missingPulsePlayer = IS_WSL && !findPulsePlayer()
+  const hasAgentTts = Boolean(findAgentTts())
+  const missingPulsePlayer = IS_WSL && !hasAgentTts && !findPulsePlayer()
   const missingWindowsTTS = IS_WINDOWS && !findSpeaker()
-  if (!findVoiceBinary() || !findRecorder() || !findSpeaker() || missingPulsePlayer || missingWindowsTTS) {
+  if (!findVoiceBinary() || !findRecorder() || !(hasAgentTts || findSpeaker()) || missingPulsePlayer || missingWindowsTTS) {
     let requirement = "un grabador y un sintetizador de voz"
     if (missingPulsePlayer) requirement = "paplay para el audio de WSLg"
     if (missingWindowsTTS) requirement = "PowerShell para la síntesis de voz de Windows"
@@ -1751,11 +2190,8 @@ async function startLive(context: any): Promise<void> {
       }
 
       if (process.env.OPENCODE_VOICE_ALLOW_FALLBACK === "1") {
-        startupFallbackAgent = resolveExecutable("agy")
-          ? "agy"
-          : resolveExecutable("codex")
-            ? "codex"
-            : null
+        startupFallbackAgent = (["agy", "codex", "claude"] as TAcpAgent[])
+          .find(agent => Boolean(acpExecutable(agent))) ?? null
       }
       if (!startupFallbackAgent) {
         live.starting = false
@@ -1767,7 +2203,7 @@ async function startLive(context: any): Promise<void> {
       }
       toast(
         context,
-        `La ruta OpenCode no pudo activarse (${(error as Error).message}); Live usará ${startupFallbackAgent === "agy" ? "AGY ACP" : "Codex app-server"}`,
+        `La ruta OpenCode no pudo activarse (${(error as Error).message}); Live usará ${acpAgentLabel(startupFallbackAgent)}`,
         "warning",
         "Live",
         8000,
@@ -1885,6 +2321,11 @@ export default Plugin.define({
       ...saved,
       routes: { ...DEFAULT_VOICE_PREFERENCES.routes, ...(saved.routes ?? {}) },
       stt: { ...DEFAULT_VOICE_PREFERENCES.stt, ...(saved.stt ?? {}) },
+      tts: {
+        ...DEFAULT_VOICE_PREFERENCES.tts,
+        ...(saved.tts ?? {}),
+        voices: { ...(saved.tts?.voices ?? {}) },
+      },
     }
     state.voiceBackend = voicePreferences.backend
     persistVoicePreferences = async (preferences) => {
@@ -1911,10 +2352,22 @@ export default Plugin.define({
         </Show>
       ),
     })
-    const removeTextDeltaListener = context.data.on("session.text.delta", (event) => collectLiveResponse(event, false))
-    const removeTextListener = context.data.on("session.text.ended", (event) => collectLiveResponse(event, true))
-    const removeIdleListener = context.data.on("session.idle", (event) => handleLiveIdle(context, event))
-    const removeStatusListener = context.data.on("session.status", (event) => handleLiveStatus(context, event))
+    const removeTextDeltaListener = context.data.on("session.text.delta", (event) => {
+      collectLiveResponse(event, false)
+      collectReadAloud(context, event, false)
+    })
+    const removeTextListener = context.data.on("session.text.ended", (event) => {
+      collectLiveResponse(event, true)
+      collectReadAloud(context, event, true)
+    })
+    const removeIdleListener = context.data.on("session.idle", (event) => {
+      handleLiveIdle(context, event)
+      finishReadAloud(context, event)
+    })
+    const removeStatusListener = context.data.on("session.status", (event) => {
+      handleLiveStatus(context, event)
+      if (event?.data?.status?.type === "idle") finishReadAloud(context, event)
+    })
     const removeErrorListener = context.data.on("session.error", (event) => handleLiveError(context, event))
     const removeFailedListener = context.data.on("session.execution.failed", (event) => handleLiveError(context, event))
     const removeSucceededListener = context.data.on("session.execution.succeeded", (event) => handleLiveError(context, event))
@@ -1973,6 +2426,14 @@ export default Plugin.define({
           palette: true,
           slash: { name: "voice-config" },
           run: async () => configureVoiceBackend(context),
+        },
+        {
+          id: "voice.read",
+          title: "Voz: leer en voz alta las respuestas del chat (on/off)",
+          group: "Voz",
+          palette: true,
+          slash: { name: "voice-read", aliases: ["tts"] },
+          run: async () => toggleReadAloud(context),
         },
         {
           id: "voice.stop",
