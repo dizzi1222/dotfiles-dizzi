@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# agent-tts: TTS único (Piper) para los agentes: Claude Code (hook Stop), OpenCode Live y Hermes.
+# `claude-tts` es un symlink a este script (compatibilidad con el hook y /live).
+# Uso como hook Stop (lee el JSON del hook por stdin) o manual:
+#   echo "Hola" | agent-tts --text       # decir un texto (vuelve al instante, suena en segundo plano)
+#   echo "Hola" | agent-tts --text --sync  # igual, pero espera a que termine el audio (OpenCode Live)
+#   agent-tts --stop                     # cortar la voz actual
+#   agent-tts --off | --on               # desactivar / activar (archivo ~/.claude/tts-live; sin él el hook no habla)
+#   agent-tts --live [off]               # lo usa /live: activa (o apaga) y reporta el backend
+#   agent-tts --voices                   # lista las voces por idioma (✔ = instalada)
+#   agent-tts --voices-tsv               # igual en TSV "instalada<TAB>idioma<TAB>voz<TAB>descripción" (menús)
+#   agent-tts --install [voz…|all]       # descarga voces (sin nombre: las que se usan por defecto)
+#   agent-tts --backend                  # muestra qué motor de voz se usaría
+# Motores (en orden): piper + aplay/paplay (Linux) → termux-tts-speak (Android) → espeak-ng.
+# Config por env (AGENT_TTS_* tiene prioridad; CLAUDE_TTS_* se mantiene por compatibilidad):
+#   AGENT_TTS_VOICE (voz española, default es_ES-sharvard-medium), AGENT_TTS_MAX (chars, 2000 ≈ respuesta completa),
+#   AGENT_TTS_SPEAKER (hablante en voces con varios; sharvard: 0 hombre, 1 mujer, default 1),
+#   AGENT_TTS_VOICE_EN / _DE (frases entre comillas en inglés/alemán; defaults en_US-lessac-medium, de_DE-kerstin-medium),
+#   AGENT_TTS_VOICE_JA / _KO (japonés y coreano, se detectan por su escritura), AGENT_TTS_SPEAKER_JA (0 mujer, 1 hombre),
+#   AGENT_TTS_LANG (idioma del texto sin comillas: es | en | de | auto; auto lo deduce de toda la respuesta, default es),
+#   AGENT_TTS_SPEED_EN (default 1.15, más pausado), AGENT_TTS_VOLUME_EN (default 1.5),
+#   AGENT_TTS_SPEED (length-scale Piper; <1 más rápido, default 0.95). El japonés requiere pyopenjtalk-plus.
+set -uo pipefail
+
+# Lee AGENT_TTS_<NOMBRE>, luego CLAUDE_TTS_<NOMBRE>, luego el default.
+cfg() { local a="AGENT_TTS_$1" c="CLAUDE_TTS_$1"; printf '%s' "${!a:-${!c:-$2}}"; }
+
+VOICES="${PIPER_VOICES_DIR:-$HOME/.local/share/piper-voices}"
+VOICE="$(cfg VOICE es_ES-sharvard-medium)"
+MAX="$(cfg MAX 2000)"
+SPEAKER="$(cfg SPEAKER 1)"
+VOICE_EN="$(cfg VOICE_EN en_US-lessac-medium)"
+VOICE_DE="$(cfg VOICE_DE de_DE-kerstin-medium)"
+VOICE_JA="$(cfg VOICE_JA ja_JP-hi_fi_captain-medium)"
+SPEAKER_JA="$(cfg SPEAKER_JA 0)"
+VOICE_KO="$(cfg VOICE_KO ko_KR-kss-medium)"
+SPEED_EN="$(cfg SPEED_EN 1.15)"
+VOLUME_EN="$(cfg VOLUME_EN 1.5)"
+SPEED="$(cfg SPEED 0.95)"
+BASE_LANG="$(cfg LANG es)"
+ON_FLAG="$HOME/.claude/tts-live"   # existe = /live activo (por defecto callado)
+PIDFILE="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-tts.pid"
+LOG="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-tts.log"
+log() { printf '%s %s\n' "$(date +%T)" "$*" >> "$LOG" 2>/dev/null; }
+[[ -f "$VOICES/$VOICE.onnx" ]] || VOICE="es_MX-claude-high"
+MODEL="$VOICES/$VOICE.onnx"
+# Solo se pasa hablante a las voces que tienen varios
+(( $(jq -r '.num_speakers // 1' "$MODEL.json" 2>/dev/null || echo 1) > SPEAKER )) || SPEAKER=""
+MODEL_EN="$VOICES/$VOICE_EN.onnx"
+MODEL_DE="$VOICES/$VOICE_DE.onnx"
+MODEL_JA="$VOICES/$VOICE_JA.onnx"
+MODEL_KO="$VOICES/$VOICE_KO.onnx"
+
+# Catálogo recomendado: "idioma voz descripción" (todas a 22050 Hz, para compartir el flujo de audio)
+CATALOG="\
+es es_ES-sharvard-medium España, 2 hablantes (0 hombre, 1 mujer)
+es es_ES-davefx-medium España, hombre
+es es_MX-claude-high México
+es es_MX-ald-medium México, hombre
+es es_AR-daniela-high Argentina, mujer
+en en_US-lessac-medium EE. UU., mujer
+en en_US-lessac-high EE. UU., mujer, más calidad
+en en_US-amy-medium EE. UU., mujer
+en en_US-ryan-high EE. UU., hombre
+en en_GB-cori-high Reino Unido, mujer
+de de_DE-kerstin-medium Alemania, mujer
+de de_DE-thorsten-high Alemania, hombre
+ja ja_JP-hi_fi_captain-medium Japón, 2 hablantes (0 mujer, 1 hombre); uso no comercial
+ko ko_KR-kss-medium Corea, mujer; uso no comercial"
+
+list_voices() {
+  while read -r lang voice desc; do
+    mark=" "; [[ -f "$VOICES/$voice.onnx" ]] && mark="✔"
+    printf '%s %s  %-28s %s\n' "$mark" "$lang" "$voice" "$desc"
+  done <<< "$CATALOG"
+}
+
+# Mismo catálogo en TSV para que los menús (OpenCode /voice-config) no dupliquen la lista.
+list_voices_tsv() {
+  while read -r lang voice desc; do
+    installed=0; [[ -f "$VOICES/$voice.onnx" ]] && installed=1
+    printf '%s\t%s\t%s\t%s\n' "$installed" "$lang" "$voice" "$desc"
+  done <<< "$CATALOG"
+}
+
+# Descarga con el Python de piper; para japonés añade su fonemizador.
+install_voices() {
+  local py; py="$(dirname "$(readlink -f "$(command -v piper)")")/python"
+  local names=("$@")
+  (( $# )) || names=("$VOICE" "$VOICE_EN" "$VOICE_DE" "$VOICE_JA" "$VOICE_KO")
+  [[ "${1:-}" == all ]] && mapfile -t names < <(cut -d' ' -f2 <<< "$CATALOG")
+  mkdir -p "$VOICES"
+  "$py" -m piper.download_voices --download-dir "$VOICES" "${names[@]}" || return
+  if [[ " ${names[*]} " == *" ja_"* ]] && ! "$py" -c 'import pyopenjtalk' 2>/dev/null; then
+    uv pip install --python "$py" pyopenjtalk-plus
+  fi
+}
+
+stop_playback() {
+  [[ -f "$PIDFILE" ]] && { kill -- -"$(cat "$PIDFILE")" 2>/dev/null || kill "$(cat "$PIDFILE")" 2>/dev/null; }
+  command -v termux-tts-speak >/dev/null && pkill -f termux-tts-speak 2>/dev/null
+  rm -f "$PIDFILE"
+}
+
+# Elige el motor de voz disponible en esta máquina.
+pick_backend() {
+  if command -v piper >/dev/null && [[ -f "$MODEL" ]]; then
+    command -v aplay  >/dev/null && { echo "piper+aplay";  return; }
+    command -v paplay >/dev/null && { echo "piper+paplay"; return; }
+  fi
+  command -v termux-tts-speak >/dev/null && { echo "termux-tts"; return; }
+  command -v espeak-ng        >/dev/null && { echo "espeak-ng";  return; }
+  echo "ninguno"
+}
+
+case "${1:-}" in
+  --stop)    stop_playback; exit 0 ;;
+  --off)     rm -f "$ON_FLAG"; stop_playback; echo "TTS desactivado"; exit 0 ;;
+  --on)      touch "$ON_FLAG"; echo "TTS activado ($(pick_backend), voz $VOICE)"; exit 0 ;;
+  --backend) pick_backend; exit 0 ;;
+  --voices)  list_voices; exit 0 ;;
+  --voices-tsv) list_voices_tsv; exit 0 ;;
+  --install) shift; install_voices "$@"; exit ;;
+  --live)
+    if [[ "${2:-}" =~ ^(off|stop|salir|apagar)$ ]]; then
+      rm -f "$ON_FLAG"; stop_playback; echo "LIVE=off"
+    else
+      touch "$ON_FLAG"; echo "LIVE=on backend=$(pick_backend) voz=$VOICE"
+    fi
+    exit 0 ;;
+esac
+
+TEXT_MODE=0; SYNC=0
+for arg in "$@"; do
+  case "$arg" in
+    --text) TEXT_MODE=1 ;;
+    --sync) SYNC=1 ;;
+  esac
+done
+
+log "llamado: ${*:-hook}"
+(( TEXT_MODE )) || [[ -f "$ON_FLAG" ]] || { log "omitido: /live apagado"; exit 0; }
+
+if (( TEXT_MODE )); then
+  raw="$(cat)"
+else
+  # Hook Stop: usar last_assistant_message; si no viene, sacarlo del transcript.
+  payload="$(cat)"
+  raw="$(jq -r '.last_assistant_message // empty' <<<"$payload" 2>/dev/null)"
+  if [[ -z "$raw" ]]; then
+    tp="$(jq -r '.transcript_path // empty' <<<"$payload" 2>/dev/null)"
+    [[ -f "$tp" ]] && raw="$(tac "$tp" | jq -r 'select(.type=="assistant") | [.message.content[]? | select(.type=="text") | .text] | join("\n") | select(length>0) | @json' 2>/dev/null | head -n1 | jq -r .)"
+  fi
+fi
+[[ -z "${raw// }" ]] && { log "omitido: sin texto"; exit 0; }
+
+# Limpieza de markdown → prosa hablable
+text="$(CLAUDE_TTS_RAW="$raw" AGENT_TTS_BASE="$BASE_LANG" python3 -c "$(cat <<'PY'
+
+import re, sys
+import os
+mx = int(sys.argv[1]); t = os.environ['CLAUDE_TTS_RAW']
+t = re.sub(r"```.*?```", " ", t, flags=re.S)                 # bloques de código
+t = "\n".join(l for l in t.splitlines() if not l.lstrip().startswith("|"))  # tablas
+t = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", t)                  # imágenes
+t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)                # links → texto
+t = re.sub(r"https?://\S+", " ", t)                          # URLs sueltas
+t = re.sub(r"`([^`]*)`", r"\1", t)                            # código inline
+t = re.sub(r"^\s{0,3}#{1,6}\s*", "", t, flags=re.M)           # títulos
+t = re.sub(r"^\s*[-*•]\s+", "", t, flags=re.M)                # viñetas
+t = re.sub(r"[*_~>#]+", "", t)                                # énfasis
+t = re.sub(r"[⚠️✔✘✓○🙂]", "", t)
+t = re.sub(r"\s*\n\s*\n\s*", "\n\n", t).strip()
+t = " ".join(t.split())
+sents = re.split(r"(?<=[.!?¿¡])\s+", t)
+out = ""
+for s in sents:
+    if out and len(out) + len(s) > mx: break
+    out += (" " if out else "") + s
+if len(out) > mx:
+    out = out[:mx].rsplit(" ", 1)[0] + "."
+# Segmentos "idioma<TAB>texto": inglés y alemán entre comillas; japonés y coreano por su escritura
+EN = set("the a an i i'm i'd it's is are was be and or but of to in on at for with from by my you your we they it this that what how why when where who can could would do does did have has not don't doesn't didn't if so".split())
+ES = set("el la los las un una de del que y en es por para con no se lo al como su tu mi si o".split())
+DE = set("der die das den dem ein eine einen ich du er sie wir ihr und oder aber ist sind war bin nicht mit für von zu auf im wie was wer wo warum mein dein kein hast habe haben isch nöd gsi".split())
+def lang_of(s):
+    w = re.findall(r"[a-zäöüß']+", s.lower().replace("’", "'"))
+    if len(w) < 2 or re.search(r"[áéíóñ¿¡]", s, re.I): return "es"
+    n = {"es": sum(x in ES for x in w), "en": sum(x in EN for x in w), "de": sum(x in DE for x in w) + 2 * bool(re.search(r"[äöß]", s, re.I))}
+    return max(n, key=n.get)
+# Idioma del texto sin comillas: fijo (es/en/de) o "auto" = el que domina en toda la respuesta
+base = os.environ.get("AGENT_TTS_BASE", "es")
+if base == "auto":
+    w = re.findall(r"[a-zäöüß']+", out.lower().replace("’", "'"))
+    n = {"es": sum(x in ES for x in w) + len(re.findall(r"[áéíóñ¿¡]", out, re.I)),
+         "en": sum(x in EN for x in w), "de": sum(x in DE for x in w) + 2 * len(re.findall(r"[äöß]", out, re.I))}
+    base = max(n, key=n.get) if max(n.values()) > 0 else "es"
+if base not in ("es", "en", "de"): base = "es"
+segs = []
+CJK = r"[぀-ヿ㐀-鿿][　-ヿ㐀-鿿＀-￯]*"
+HAN = r"[가-힣][가-힣\s.,!?]*"
+for s in re.split(rf'("[^"]+"|“[^”]+”|«[^»]+»|{CJK}|{HAN})', out):
+  for s in re.split(rf"({CJK}|{HAN})", s):
+    if not s: continue
+    quoted = len(s) > 1 and s[0] in '"“«'
+    lang = "ja" if re.match(CJK, s) else "ko" if re.match(HAN, s) else lang_of(s) if quoted else base
+    s = re.sub(r'["“”«»]', "", s).strip()
+    if not re.search(r"\w", s): continue
+    s = re.sub(r"^[.,;:]+\s*", "", s)
+    if segs and segs[-1][0] == lang: segs[-1][1] += " " + s
+    else: segs.append([lang, s])
+print("\n".join("\t".join(x) for x in segs))
+PY
+)" "$MAX")"
+[[ -z "${text// }" ]] && exit 0
+
+backend="$(pick_backend)"
+[[ "$backend" == "ninguno" ]] && { echo "agent-tts: sin motor de voz (instala piper o espeak-ng)" >&2; exit 0; }
+rate="$(jq -r '.audio.sample_rate // 22050' "$MODEL.json" 2>/dev/null || echo 22050)"
+# Sin instalar o con otra frecuencia de muestreo: se lee con la voz en español
+usable() { [[ -f "$1" && "$(jq -r '.audio.sample_rate // 22050' "$1.json" 2>/dev/null)" == "$rate" ]]; }
+for m in MODEL_EN MODEL_DE MODEL_JA MODEL_KO; do usable "${!m}" || printf -v "$m" '%s' ""; done
+export MODEL MODEL_EN MODEL_DE MODEL_JA MODEL_KO SPEED SPEED_EN VOLUME_EN SPEAKER SPEAKER_JA
+
+stop_playback
+# Proceso desacoplado (grupo propio si hay setsid): el hook vuelve al instante y --stop lo corta.
+launcher=(nohup); command -v setsid >/dev/null && launcher=(setsid)
+"${launcher[@]}" bash -c '
+  # Un piper por segmento, todos al mismo flujo de audio
+  speak() {
+    while IFS=$(printf "\t") read -r lang seg; do
+      m="$MODEL"; sp="$SPEED"; vol=1.0; spk=(); [ -n "$SPEAKER" ] && spk=(-s "$SPEAKER")
+      case "$lang" in
+        en) [ -n "$MODEL_EN" ] && { m="$MODEL_EN"; sp="$SPEED_EN"; vol="$VOLUME_EN"; spk=(); } ;;
+        de) [ -n "$MODEL_DE" ] && { m="$MODEL_DE"; spk=(); } ;;
+        ja) [ -n "$MODEL_JA" ] && { m="$MODEL_JA"; spk=(-s "$SPEAKER_JA"); } ;;
+        ko) [ -n "$MODEL_KO" ] && { m="$MODEL_KO"; spk=(); } ;;
+      esac
+      printf "%s" "$seg" | piper -m "$m" --length-scale "$sp" --volume "$vol" --sentence-silence 0.25 "${spk[@]}" --output-raw 2>/dev/null
+    done <<< "$1"
+  }
+  case "$1" in
+    piper+aplay)  speak "$2" | aplay -q -r "$3" -f S16_LE -c 1 -t raw - ;;
+    piper+paplay) speak "$2" | paplay --raw --rate="$3" --channels=1 --format=s16le ;;
+    termux-tts)   while IFS=$(printf "\t") read -r lang seg; do termux-tts-speak -l "$lang" -r 1.0 "$seg" </dev/null; done <<< "$2" ;;
+    espeak-ng)    while IFS=$(printf "\t") read -r lang seg; do
+                    v=es-419; case "$lang" in en) v=en-us ;; de|ja|ko) v="$lang" ;; esac; espeak-ng -v "$v" -s 165 "$seg" </dev/null; done <<< "$2" ;;
+  esac
+' _ "$backend" "$text" "$rate" </dev/null >/dev/null 2>&1 &
+pid=$!
+echo "$pid" > "$PIDFILE"
+log "hablando: backend=$backend base=$BASE_LANG sync=$SYNC chars=${#text}"
+(( SYNC )) || exit 0
+
+# --sync: esperar al audio. Si nos matan (OpenCode corta Live), cortar también piper/aplay.
+trap 'stop_playback; exit 143' TERM INT HUP
+while kill -0 "$pid" 2>/dev/null; do wait "$pid" 2>/dev/null; done
+[[ "$(cat "$PIDFILE" 2>/dev/null)" == "$pid" ]] && rm -f "$PIDFILE"
+exit 0
