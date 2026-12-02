@@ -3,7 +3,7 @@
 Menú de control del sistema (reemplaza al viejo eww/rofi) hecho con **wofi**.
 
 ## Qué hace
-- **Categorías** (grid 3 col): Apps, Trigger, Style, Setup, System, Audio, Herramientas, About, Android, Multimedia, Instalar, Sistema + **"Todos"** (búsqueda recursiva en los 80 ítems).
+- **Categorías** (grid 3 col): Apps, Trigger, Style, Setup, System, Audio, Herramientas, About, Android, Multimedia, Instalar, Sistema + **"Todos"** (búsqueda recursiva en los 81 ítems).
 - **Items** (grid 2 col): cada acción con icono, nombre y chevron ` ` a la derecha.
 - **Búsqueda recursiva**: escribe `nixconf cleanup` y encuentra **Nix Cleanup** (keywords ocultas vía pango markup).
 - **Navegación**: Tab/Enter/flchas. wofi en grid navega por filas/columnas (el `↓` a veces va a la derecha el primer paso — comportamiento nativo del FlowBox de GTK).
@@ -11,10 +11,10 @@ Menú de control del sistema (reemplaza al viejo eww/rofi) hecho con **wofi**.
 ## Archivos
 | Archivo | Rol |
 |---|---|
-| `home/scripts/system_control.sh` | Script principal: drill-down 2 pasos + case de 81 acciones |
+| `home/scripts/system_control.sh` | Script principal: drill-down 2 pasos + case de 82 acciones |
 | `wofi/.config/wofi/system-control.conf` | Config dedicada (grid, matching fuzzy, allow_markup, centrado) |
 | `wofi/.config/wofi/system-control.css` | GTK CSS con paleta wal (hover/selected, Nerd Font) |
-| `eww/.config/eww/scripts/system-menu-manifest.tsv` | Fuente única: categoría / icono / label (80 ítems) |
+| `eww/.config/eww/scripts/system-menu-manifest.tsv` | Fuente única: categoría / icono / label (81 ítems) |
 | `eww/.config/eww/scripts/system-menu-kw.tsv` | Keywords por icono para búsqueda recursiva |
 | `eww/.config/eww/scripts/toggle-game-mode.sh` | Configuración visual del modo gaming |
 | `eww/.config/eww/scripts/power-modes-fuzzel.sh` | Orquestación de perfiles y carga TLP |
@@ -480,6 +480,24 @@ journalctl --user -u premid-dev -f                # "Activity sent to the extens
 | Archivo TSV | Categoría | Ícono | Label |
 |---|---|---|---|
 | `system-menu-manifest.tsv` | `Apps` | `󰙯` | `PreMiD Actividades` |
+
+## Cazar presas (󰮤)
+
+`Apps → 󰮤 Cazar presas` abre el selector de prospectos locales (`~/workspace/cazar-presas`,
+repo privado): negocios de Google Maps sin web propia, con filtros y botón de WhatsApp.
+
+Zen es Flatpak y no ve `~/workspace`: por `file://` la página cargaría sin CSS ni datos. Por eso
+el menú la sirve con `python3 -m http.server 8084 --bind 127.0.0.1` (solo local, en segundo
+plano) y abre `http://127.0.0.1:8084/`. Si el servidor ya está arriba, solo abre la pestaña; si
+falta el submódulo, lo avisa con una notificación.
+
+```bash
+pkill -f 'http.server 8084'   # parar el servidor
+```
+
+| Archivo TSV | Categoría | Ícono | Label |
+|---|---|---|---|
+| `system-menu-manifest.tsv` | `Apps` | `󰮤` | `Cazar presas` |
 
 ## Atajos
 - `Super+Z` → abre el menú
