@@ -84,7 +84,7 @@ Proyecto: My TypeScript Library > Estándar de Nomenclatura de Ramas (PTD-Talent
 §
 Proyecto: My TypeScript Library > Modus Operandi — PTD-Talento: Separación de responsabilidades en ramas: **UI** = componentes visuales (botón, navbar, card, modal). **UIX** = interacción + experiencia (micro-animaciones, skeletons, loading/error/empty states, transiciones). Flujo: `feat/m3-cat-ui-global` → merge a → `feat/m3-cat-hub` → PR a `dev` con formato QA.
 §
-Proyecto: My TypeScript Library > Reglas de Commit: Commits descriptivos con bullet points detallando cada cambio; Usar formato: `fix:|feat:|chore:` según corresponda; Incluir métricas cuando aplique (espacio liberado, tiempo, etc.); Máximo 325 commits en el repo
+Proyecto: My TypeScript Library > Reglas de Commit: Commits descriptivos con bullet points detallando cada cambio; Usar formato: `fix:|feat:|chore:` según corresponda; Incluir métricas cuando aplique (espacio liberado, tiempo, etc.)
 §
 Proyecto: My TypeScript Library > NixOS Config (thinkpad-x1e2): ⚠️ **WORKFLOW ACTUAL: NO es GNU Stow ni GNU Stow dotfiles.** Toda la config de apps (opencode, hypr, nvim, ghostty, starship, etc.) vive en `~/dotfiles-dizzi/<app>/` y se **home-manager** la enlaza vía symlinks (out-of-store) a las rutas XDG esperadas. El mapeo está en `~/dotfiles-dizzi/nixconf/home-manager/home.nix` (sección `home.file`). **NO revisar/verificar si la config está "stoweada"** — ya no hay Stow; las ediciones se hacen SIEMPRE sobre la fuente en `~/dotfiles-dizzi/` y se aplican con `home-manager switch` (o `~/.local/bin/nixconf-rebuild`).
 §

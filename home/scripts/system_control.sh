@@ -463,6 +463,25 @@ case "$ICON" in
   # conecta (Activity Developer apagado) y espera hasta 3 min. Relanzarlo termina al anterior.
   setsid -f bash ~/scripts/premid-activity.sh all >/dev/null 2>&1
   ;;
+"󰮤")
+  # Cazar presas: selector de prospectos locales (~/workspace/cazar-presas, HTML estático).
+  # Zen es Flatpak sin acceso a ~/workspace y por file:// no cargaría el CSS ni los datos, así
+  # que se sirve en 127.0.0.1:8084 (solo local, en segundo plano) y se abre la pestaña. Si el
+  # servidor ya está arriba, solo abre la pestaña.
+  CAZAR_DIR="$HOME/workspace/cazar-presas"
+  if [ ! -f "$CAZAR_DIR/index.html" ]; then
+    notify-send "Cazar presas" "Falta ~/workspace/cazar-presas: cd ~/workspace && git submodule update --init cazar-presas"
+  else
+    if ! (: </dev/tcp/127.0.0.1/8084) 2>/dev/null; then
+      setsid -f python3 -m http.server 8084 --bind 127.0.0.1 --directory "$CAZAR_DIR" >/dev/null 2>&1
+      for _ in $(seq 20); do
+        (: </dev/tcp/127.0.0.1/8084) 2>/dev/null && break
+        sleep 0.1
+      done
+    fi
+    setsid -f xdg-open "http://127.0.0.1:8084/" >/dev/null 2>&1
+  fi
+  ;;
 "󰳾")
   kitty -e ~/wrapper/autoclicker-menu
   ;;

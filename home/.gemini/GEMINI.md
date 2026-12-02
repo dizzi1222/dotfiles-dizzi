@@ -53,7 +53,6 @@ oc-open -b                       # vuelve a la ventana previa
 ## Reglas de Git
 
 - Commits descriptivos con bullets; formato `fix:` | `feat:` | `chore:`.
-- Máximo 325 commits en el repo.
 - **Dual remote** (`ptd-talento-back` / `ptd-talento-front`):
   - `origin` = repo oficial CIC (`dhardi007 <dhardi@cincinnatus.edu.do>`) — NUNCA cambiar author.
   - `dizzi1222` = fork personal (Vercel/Railway).
