@@ -395,7 +395,13 @@ tts:
       command: espeak-ng -v es-419 -w {output_path} -f {input_path}
       output_format: wav
       timeout: 20
-  provider: espeak-local
+    agent-tts:
+      type: command
+      command: PATH="$HOME/.local/bin:$PATH" AGENT_TTS_LANG=auto AGENT_TTS_MAX=20000 agent-tts --out {output_path} < {input_path}
+      output_format: wav
+      timeout: 300
+      voice_compatible: true
+  provider: agent-tts
 command_allowlist:
   - git force push (rewrites remote history)
   - script execution via -e/-c flag
