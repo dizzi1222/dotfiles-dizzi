@@ -1,6 +1,21 @@
 # Voice routes
 
-`/voice-config` → **Transcripción STT** selects the STT engine and model, then the OpenCode response provider, model and variant for F4 Live. New profiles default to OpenAI GPT-5.6 Luna `low`. Existing profiles keep their selections. **Ruta de respuestas** also offers AGY ACP and Codex app-server, each with a persistent conversation during Live. F5 sends the transcript using the current chat model.
+`/voice-config` (F3) has four areas:
+
+1. **Ruta de respuestas**: OpenCode (any provider/model/variant), AGY ACP, Codex app-server or **Claude Agent ACP**, each with a persistent conversation during Live. New profiles default to OpenAI GPT-5.6 Luna `low`.
+2. **Transcripción STT**: STT engine and model only. It no longer changes the response route.
+3. **Voz TTS**: engine (`auto`, `agent-tts`, `espeak-ng`), Piper voice per language (es/en/de/ja/ko), base language (`es`, `en`, `de` or `auto`), speed, and a test phrase.
+4. **Leer respuestas en voz alta**: on/off, also `/voice-read` (alias `/tts`). Reads every chat reply aloud with the same voices, whatever provider/model OpenCode is using. It needs no Live session and no Claude Agent. It is paused while Live is active.
+
+F5 sends the transcript using the current chat model.
+
+## Claude Agent ACP
+
+It needs `claude-agent-acp` (`npm i -g @agentclientprotocol/claude-agent-acp`) and a logged-in Claude Code account. Usage counts against that account. The model and effort lists are read live from the adapter (`session/new` → `configOptions`). If the adapter does not answer, a local list is used. The session is forced to mode `default` because `~/.claude/settings.json` starts in `bypassPermissions`. Every `session/request_permission` is answered `cancelled`, so Live never edits files or runs commands. Mode `plan` is avoided: Claude Code switches to its planning model there and ignores the chosen one. With `OPENCODE_VOICE_ALLOW_FALLBACK=1` the chosen ACP agent goes first, then claude → agy → codex. `OPENCODE_CLAUDE_ACP_BIN` overrides the executable.
+
+## TTS (agent-tts)
+
+`agent-tts` (`local/.local/bin/agent-tts`, with `claude-tts` as a symlink to it) is the single TTS for Claude Code (Stop hook, `/live`), OpenCode Live and the read-aloud mode. The voice catalog lives only there. The menu reads it with `agent-tts --voices-tsv` and passes its choices as `AGENT_TTS_*` variables. Live calls `agent-tts --text --sync` so the microphone resumes only after playback ends. Read-aloud calls it without `--sync`, so a new reply cuts off the previous one. Install missing voices with `agent-tts --install <voice>`. On Windows and Termux, `auto` keeps SAPI and `termux-tts-speak`.
 
 Live transcribes full speech segments and plays the model response when the turn ends. A lower response variant reduces model effort, while transcription and playback have their own latency.
 
