@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Lanzador de Bloodborne (bbport, AppImage nativo).
+#
+# Uso:
+#   bloodborne           -> abre el launcher del port
+#   bloodborne --play    -> entra directo al juego (sin launcher)
+#
+# Variables:
+#   BB_DATA_DIR         datos del port (defecto: ~/.local/share/bbport)
+#   BBPORT_APPIMAGE     ruta del AppImage si se mueve de sitio
+set -euo pipefail
+
+appimage=${BBPORT_APPIMAGE:-$HOME/Descargas/Bloodborne-Linux-x86_64.appimage}
+if [[ ! -x $appimage ]]; then
+  echo "bloodborne: no encuentro el AppImage en $appimage" >&2
+  echo "bloodborne: define BBPORT_APPIMAGE=/ruta/al/AppImage" >&2
+  exit 1
+fi
+
+# El port escribe aqui bbport.ini, input.ini, mods/, patches/ y user/
+export BB_DATA_DIR=${BB_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/bbport}
+mkdir -p "$BB_DATA_DIR"
+
+exec "$appimage" "$@"
