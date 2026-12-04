@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bloodborne (bbport)
+Comment=Launcher nativo de Bloodborne sobre bbport (AppImage)
+Exec=/home/diego/.local/bin/bloodborne
+Icon=bloodborne-bbport
+Terminal=false
+Categories=Game;
+StartupWMClass=io.github.bbport.Launcher
