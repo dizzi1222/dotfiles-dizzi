@@ -24,6 +24,17 @@
         },
         {
             "auto-detach": true,
+            "cmd": "flatpak-spawn --host /var/home/diego/.local/bin/bloodborne --play",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_14647.png",
+            "name": "Bloodborne",
+            "output": "",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
             "cmd": "env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/131",
             "elevated": false,
             "exclude-global-prep-cmd": false,
@@ -101,6 +112,39 @@
             "image-path": "/home/diego/.config/sunshine/covers/igdb_121.png",
             "name": "Minecraft Launcher",
             "output": "",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_194558.png",
+            "name": "Nadare Arknights Endfield",
+            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_292809.png",
+            "name": "Nadare Azur Promilia",
+            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_343335.png",
+            "name": "Nadare Silver Palace",
+            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
             "wait-all": true
         },
         {
