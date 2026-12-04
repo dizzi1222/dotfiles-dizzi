@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Nadare
+GenericName=Game Launcher
+Comment=Open-source Linux launcher for anime gacha games
+Comment[de]=Open-Source-Launcher für Anime-Gacha-Spiele unter Linux
+Exec=/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare
+Icon=io.github.frostlinuxdev.Nadare
+Terminal=false
+Categories=Game;Utility;
+Keywords=gacha;launcher;Fate;Grand;Order;Chaos;Zero;Nightmare;STOVE;
+StartupNotify=true
+StartupWMClass=nadare
+X-Flatpak=io.github.frostlinuxdev.Nadare

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GTA VI (VIctory xmem)
+GenericName=Grand Theft Auto VI
+Comment=Grand Theft Auto VI (build de Xbox Series X) en Linux con RADV xmem
+Exec=/home/diego/.local/bin/gta6-xmem
+Icon=/home/diego/.local/share/icons/gta6-xmem.png
+Terminal=true
+StartupNotify=false
+Categories=Game;
+Keywords=gta;gta6;gta vi;victory;xmem;rockstar;
