@@ -151,6 +151,11 @@ case "$ICON" in
 "󰺐")
   kitty -e ~/scripts/scrcpy-connect.sh
   ;;
+"󰌑")
+  # Panel overlay con los atajos de scrcpy (eww, config temporal en $XDG_RUNTIME_DIR).
+  # Avisa si scrcpy no está abierto. Mismo script que Super+F1 en Hyprland.
+  ~/.local/bin/scrcpy-hud
+  ;;
 "󰗃")
   kitty --hold -e bash -c "
     if ! command -v bindfs &>/dev/null; then
