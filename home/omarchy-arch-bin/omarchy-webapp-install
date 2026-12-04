@@ -22,6 +22,23 @@ check_deps() {
   return 0
 }
 
+# /detect ff
+# Candidatos Firefox-like en orden de preferencia: Zen (nativo) → zen-beta →
+# zen-app (wrapper local: zen-browser → zen-beta → flatpak) → firefox.
+FF_CANDIDATES=(zen-browser zen-beta zen-app firefox)
+
+# Devuelve el primer binario Firefox-like disponible en PATH
+detect_ff() {
+  local bin
+  for bin in "${FF_CANDIDATES[@]}"; do
+    command -v "$bin" &>/dev/null && {
+      printf '%s' "$bin"
+      return 0
+    }
+  done
+  return 1
+}
+
 create_webapp() {
   local APP_NAME="$1"
   local APP_URL="$2"
@@ -67,10 +84,11 @@ create_webapp() {
     # Modo aplicación REAL (sin UI de navegador)
     EXEC_COMMAND="$BROWSER --app=\"$APP_URL\""
     ;;
-  firefox)
-    # Priorizar zen-browser sobre firefox si está instalado
-    local FF_BIN="firefox"
-    command -v zen-browser &>/dev/null && FF_BIN="zen-browser"
+  firefox | zen | zen-browser | zen-beta | zen-app)
+    # Zen primero (zen-browser → zen-beta → zen-app) y firefox como fallback
+    local FF_BIN=""
+    FF_BIN="$(detect_ff || true)"
+    FF_BIN="${FF_BIN:-firefox}"
 
     EXEC_COMMAND="$FF_BIN --new-window --kiosk $APP_URL"
     # --kiosk    otro parametro de Firefox/Zen: fuerza fullscreen
@@ -103,7 +121,7 @@ DESKTOP_ENTRY
 
   echo -e "${GREEN}${BOLD}✅ Webapp creada:${RESET} ${CYAN}$DESKTOP_FILE${RESET}"
   echo -e "${MAGENTA}🎯 Ejecuta desde tu menú o con:${RESET}"
-  echo -e "   ${DIM}$BROWSER --app=\"$APP_URL\"${RESET}"
+  echo -e "   ${DIM}$EXEC_COMMAND${RESET}"
 
   # Actualizar base de datos
   command -v update-desktop-database &>/dev/null &&
@@ -135,8 +153,10 @@ interactive_mode() {
 
   # Navegador
   echo -e "\n${BLUE}🌍 ¿En qué navegador quieres abrirlo?${RESET}"
-  echo -e "${DIM}   (Brave/Chrome abren como APLICACIÓN, Firefox como ventana dedicada)${RESET}"
+  echo -e "${DIM}   (Brave/Chrome abren como APLICACIÓN, Zen/Firefox como ventana dedicada)${RESET}"
   BROWSER=$(gum choose \
+    "zen-app (recomendado - modo aplicación)" \
+    "zen-browser (modo aplicación)" \
     "firefox (recomendado - modo aplicación)" \
     "brave  (recomendado - modo aplicación)" \
     "chrome (modo aplicación)" \
