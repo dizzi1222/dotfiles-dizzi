@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Lanzador de GTA VI (VIctory xmem) que usa ~/.local/share/applications/gta6-xmem.desktop
+#
+# No fija la ruta del proyecto: la busca por el marcador `.victory-root` que trae
+# el repo, así mover la carpeta no rompe el lanzador.
+# Mantiene la ventana abierta cuando algo falla: run.sh sale en décimas de segundo
+# ("not built yet") y sin esto el terminal se cierra antes de poder leer nada.
+set -uo pipefail
+
+pause() {
+  echo
+  read -r -p "Enter para cerrar… " _ || true
+}
+
+# Marcador que identifica la raíz del árbol de fuentes de VIctory.
+find_root() {
+  local c
+  # 1) Override explícito: GTA6_XMEM_DIR=/ruta/al/proyecto
+  [ -n "${GTA6_XMEM_DIR:-}" ] && { echo "$GTA6_XMEM_DIR"; return; }
+  # 2) Rutas probables, en orden.
+  for c in \
+    "$HOME/workspace/VIctory-xmem" \
+    "$HOME/workspace/VIctory-xmem-main" \
+    "$HOME/Games/VIctory-xmem" \
+    "$HOME/Escritorio/Games/VIctory-xmem" \
+    "/run/media/diego/Linux Hynix/VIctory-xmem" \
+    "/run/media/diego/Linux Hynix/Games/VIctory-xmem" \
+    "$HOME/Descargas/VIctory-xmem-main"; do
+    if [ -f "$c/.victory-root" ]; then echo "$c"; return; fi
+  done
+  # 3) Último recurso: buscar el marcador cerca (acotado, no recorre discos enteros).
+  c=$(find "$HOME" -maxdepth 3 -name .victory-root -printf '%h\n' 2>/dev/null | head -n1)
+  if [ -n "$c" ]; then echo "$c"; return; fi
+  c=$(find /run/media/diego -maxdepth 3 -name .victory-root -printf '%h\n' 2>/dev/null | head -n1)
+  [ -n "$c" ] && echo "$c"
+}
+
+root=$(find_root)
+if [ -z "$root" ] || [ ! -d "$root" ]; then
+  echo "No encuentro la carpeta del proyecto VIctory xmem."
+  echo "Se buscó el marcador .victory-root en:"
+  echo "  \$GTA6_XMEM_DIR, ~/workspace, ~/Games, ~/Escritorio/Games,"
+  echo "  /run/media/diego/Linux Hynix{,/Games}, ~/Descargas/VIctory-xmem-main"
+  echo
+  echo "Si está en otro sitio:  export GTA6_XMEM_DIR=/ruta/al/proyecto"
+  pause
+  exit 1
+fi
+cd "$root" || exit 1
+echo "Proyecto: $root"
+
+release="target/x86_64-pc-windows-msvc/release/victory.exe"
+diag="target/x86_64-pc-windows-msvc/diag/victory.exe"
+
+if [ ! -f "$release" ] && [ ! -f "$diag" ]; then
+  echo "El juego todavía no está compilado en este checkout."
+  echo "Falta ./setup.sh (y sus dependencias: rustup, clang-cl, mingw64, widl…)."
+  echo
+  read -r -p "¿Ejecutar ./setup.sh ahora? [s/N] " answer || answer=n
+  case "${answer:-n}" in
+    [sSyY]*)
+      ./setup.sh
+      if (( $? != 0 )); then
+        echo
+        echo "setup.sh falló (el error está arriba)."
+        pause
+        exit 1
+      fi
+      ;;
+    *) exit 0 ;;
+  esac
+fi
+
+./run.sh play
+rc=$?
+if (( rc != 0 )); then
+  echo
+  echo "run.sh salió con código $rc."
+  pause
+fi
+exit "$rc"
