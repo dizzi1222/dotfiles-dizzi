@@ -19,33 +19,57 @@ if [[ -z "$1" ]]; then
   exit 1
 fi
 
+# /detect ff
+# Candidatos Firefox-like en orden de preferencia: Zen (nativo) → zen-beta →
+# zen-app (wrapper local: zen-browser → zen-beta → flatpak) → firefox.
+FF_CANDIDATES=(zen-browser zen-beta zen-app firefox)
+
+# Devuelve el primer binario Firefox-like disponible en PATH
+detect_ff() {
+  local bin
+  for bin in "${FF_CANDIDATES[@]}"; do
+    command -v "$bin" &>/dev/null && {
+      printf '%s' "$bin"
+      return 0
+    }
+  done
+  return 1
+}
+
+# ¿El navegador pedido es Firefox o cualquier sabor de Zen?
+is_ff_browser() {
+  case "$1" in
+    firefox | zen | zen-browser | zen-beta | zen-app) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 URL="$1"
-# Priorizar zen-browser sobre firefox como navegador por defecto
-DEFAULT_FF="firefox"
-command -v zen-browser &>/dev/null && DEFAULT_FF="zen-browser"
+# Priorizar Zen (incl. zen-app) sobre firefox como navegador por defecto
+DEFAULT_FF="$(detect_ff || echo firefox)"
 BROWSER="${2:-$DEFAULT_FF}"
+LAUNCHED="$BROWSER"
 
 # Extraer dominio para perfil
 DOMAIN=$(echo "$URL" | sed -E 's|^https?://([^/]+).*|\1|' | tr -cd '[:alnum:]_-')
 
-# Usar xdg-open (más simple y funciona)
-if command -v xdg-open &>/dev/null; then
+# Sin navegador explícito: delegar en el navegador por defecto del sistema
+if [[ -z "$2" ]] && command -v xdg-open &>/dev/null; then
   xdg-open "$URL" &
   echo -e "${GREEN}${BOLD}✅ Abriendo${RESET} ${CYAN}$URL${RESET}"
   exit 0
 fi
 
-# Firefox/Zen-browser con perfil separado
-# Priorizar zen-browser sobre firefox si está instalado
-FF_BIN="firefox"
-command -v zen-browser &>/dev/null && FF_BIN="zen-browser"
-if [[ "$BROWSER" == "firefox" ]] && (command -v zen-browser &>/dev/null || command -v firefox &>/dev/null); then
-  # Crear perfil si no existe
-  if ! find ~/.mozilla/firefox -name "*.$DOMAIN*" 2>/dev/null | grep -q .; then
-    "$FF_BIN" -CreateProfile "$DOMAIN $HOME/.mozilla/firefox/$DOMAIN" 2>/dev/null
+# Firefox / Zen (zen-browser, zen-beta o zen-app) con ventana dedicada
+FF_BIN="$(detect_ff || true)"
+if is_ff_browser "$BROWSER" && [[ -n "$FF_BIN" ]]; then
+  # Perfil por dominio: sólo Firefox puro (Zen gestiona sus propios perfiles)
+  if [[ "$FF_BIN" == "firefox" ]] && ! find ~/.mozilla/firefox -name "*.$DOMAIN*" 2>/dev/null | grep -q .; then
+    firefox -CreateProfile "$DOMAIN $HOME/.mozilla/firefox/$DOMAIN" 2>/dev/null
   fi
 
   "$FF_BIN" --new-window --kiosk "$URL" &
+  LAUNCHED="$FF_BIN"
 # --kiosk    otro parametro de Firefox/Zen: fuerza fullscreen
 # Chromium/Chrome con --app
 elif [[ "$BROWSER" =~ chrome|chromium|brave|edge ]] && command -v "$BROWSER" &>/dev/null; then
@@ -70,5 +94,5 @@ else
   fi
 fi
 
-echo -e "${GREEN}${BOLD}✅ Abriendo${RESET} ${CYAN}$URL${RESET} ${DIM}en${RESET} ${BLUE}$BROWSER${RESET}"
+echo -e "${GREEN}${BOLD}✅ Abriendo${RESET} ${CYAN}$URL${RESET} ${DIM}en${RESET} ${BLUE}$LAUNCHED${RESET}"
 exit 0
