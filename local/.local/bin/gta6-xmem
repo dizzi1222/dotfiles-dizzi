@@ -49,6 +49,37 @@ fi
 cd "$root" || exit 1
 echo "Proyecto: $root"
 
+# Carpeta del juego: run.sh la lee de GAME= en run.conf. Si el dump se movió
+# (p. ej. a "GTA VI/"), se vuelve a localizar y se reescribe run.conf en vez de
+# fallar con un "no such file" del .exe.
+conf_game() {
+  [ -f "$root/run.conf" ] || return 0
+  ( set +u; GAME=; . "$root/run.conf" >/dev/null 2>&1; printf '%s' "${GAME:-}" )
+}
+
+locate_game() {
+  local game=$1 d f
+  if [ -n "$game" ] && [ -f "$game/game_scarlett_master.exe" ]; then echo "$game"; return; fi
+  for d in "/run/media/$USER" "$HOME/Games" "$HOME/Escritorio/Games" "$HOME/Descargas" "$HOME"; do
+    [ -d "$d" ] || continue
+    f=$(find "$d" -maxdepth 4 -name game_scarlett_master.exe -printf '%h\n' 2>/dev/null | head -n1)
+    if [ -n "$f" ]; then echo "$f"; return; fi
+  done
+}
+
+if [ -f "$root/run.conf" ]; then
+  prev=$(conf_game)
+  game=$(locate_game "$prev")
+  if [ -n "$game" ] && [ "$game" != "$prev" ]; then
+    sed -i "s|^GAME=.*|GAME=\"$game\"|" "$root/run.conf"
+    echo "Juego:    $game  (ruta actualizada en run.conf)"
+  elif [ -n "$game" ]; then
+    echo "Juego:    $game"
+  else
+    echo "Juego:    no encuentro game_scarlett_master.exe — revisa GAME= en run.conf"
+  fi
+fi
+
 release="target/x86_64-pc-windows-msvc/release/victory.exe"
 diag="target/x86_64-pc-windows-msvc/diag/victory.exe"
 
