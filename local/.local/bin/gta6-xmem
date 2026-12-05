@@ -1,132 +1,31 @@
 #!/usr/bin/env bash
-# Lanzador de GTA VI (VIctory xmem) que usa ~/.local/share/applications/gta6-xmem.desktop
+# Lanzador GTA VI (VIctory xmem)
 #
-# No fija la ruta del proyecto: la busca por el marcador `.victory-root` que trae
-# el repo, así mover la carpeta no rompe el lanzador.
-# Mantiene la ventana abierta cuando algo falla: run.sh sale en décimas de segundo
-# ("not built yet") y sin esto el terminal se cierra antes de poder leer nada.
-set -uo pipefail
+# Requiere: VIctory-xmem instalado en /run/media/diego/Linux Hynix/VIctory-xmem
+# y run.conf configurado con GAME apuntando a la carpeta del juego.
 
-pause() {
-  echo
-  read -r -p "Enter para cerrar… " _ || true
-}
+set -euo pipefail
 
-# Marcador que identifica la raíz del árbol de fuentes de VIctory.
-find_root() {
-  local c
-  # 1) Override explícito: GTA6_XMEM_DIR=/ruta/al/proyecto
-  [ -n "${GTA6_XMEM_DIR:-}" ] && { echo "$GTA6_XMEM_DIR"; return; }
-  # 2) Rutas probables, en orden.
-  for c in \
-    "$HOME/workspace/VIctory-xmem" \
-    "$HOME/workspace/VIctory-xmem-main" \
-    "$HOME/Games/VIctory-xmem" \
-    "$HOME/Escritorio/Games/VIctory-xmem" \
-    "/run/media/diego/Linux Hynix/VIctory-xmem" \
-    "/run/media/diego/Linux Hynix/Games/VIctory-xmem" \
-    "$HOME/Descargas/VIctory-xmem-main"; do
-    if [ -f "$c/.victory-root" ]; then echo "$c"; return; fi
-  done
-  # 3) Último recurso: buscar el marcador cerca (acotado, no recorre discos enteros).
-  c=$(find "$HOME" -maxdepth 3 -name .victory-root -printf '%h\n' 2>/dev/null | head -n1)
-  if [ -n "$c" ]; then echo "$c"; return; fi
-  c=$(find /run/media/diego -maxdepth 3 -name .victory-root -printf '%h\n' 2>/dev/null | head -n1)
-  [ -n "$c" ] && echo "$c"
-}
+VICTORY_ROOT="${VICTORY_ROOT:-/run/media/diego/Linux Hynix/VIctory-xmem}"
+GAME_DIR="${GAME_DIR:-/run/media/diego/Linux Hynix/GTA6.Xbox.v1.0.2.1-CYBERLEEK}"
 
-root=$(find_root)
-if [ -z "$root" ] || [ ! -d "$root" ]; then
-  echo "No encuentro la carpeta del proyecto VIctory xmem."
-  echo "Se buscó el marcador .victory-root en:"
-  echo "  \$GTA6_XMEM_DIR, ~/workspace, ~/Games, ~/Escritorio/Games,"
-  echo "  /run/media/diego/Linux Hynix{,/Games}, ~/Descargas/VIctory-xmem-main"
-  echo
-  echo "Si está en otro sitio:  export GTA6_XMEM_DIR=/ruta/al/proyecto"
-  pause
-  exit 1
-fi
-cd "$root" || exit 1
-echo "Proyecto: $root"
-
-# Carpeta del juego: run.sh la lee de GAME= en run.conf. Si el dump se movió
-# (p. ej. a "GTA VI/"), se vuelve a localizar y se reescribe run.conf en vez de
-# fallar con un "no such file" del .exe.
-conf_game() {
-  [ -f "$root/run.conf" ] || return 0
-  ( set +u; GAME=; . "$root/run.conf" >/dev/null 2>&1; printf '%s' "${GAME:-}" )
-}
-
-# Un dump sirve si tiene el ejecutable Y al menos un .rpf: un .exe suelto (una
-# descarga suelta, o el que quedó en la raíz de la partición) no es un dump.
-have_dump() {
-  [ -f "$1/game_scarlett_master.exe" ] && compgen -G "$1/*.rpf" >/dev/null
-}
-
-locate_game() {
-  local game=$1 d f loose=""
-  if [ -n "$game" ] && have_dump "$game"; then echo "$game"; return; fi
-  # Un dump en curso (tiene los .rpf, aún sin el .exe) también se respeta.
-  if [ -n "$game" ] && compgen -G "$game/*.rpf" >/dev/null; then echo "$game"; return; fi
-  for d in "/run/media/$USER" "$HOME/Games" "$HOME/Escritorio/Games" "$HOME/Descargas" "$HOME"; do
-    [ -d "$d" ] || continue
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      if have_dump "$f"; then echo "$f"; return; fi
-      [ -n "$loose" ] || loose=$f
-    done < <(find "$d" -maxdepth 4 -name game_scarlett_master.exe -printf '%h\n' 2>/dev/null)
-  done
-  if [ -n "$loose" ]; then echo "$loose"; return; fi
-  if [ -n "$game" ] && [ -f "$game/game_scarlett_master.exe" ]; then echo "$game"; fi
-}
-
-if [ -f "$root/run.conf" ]; then
-  prev=$(conf_game)
-  game=$(locate_game "$prev")
-  # Solo se reescribe run.conf cuando hay un dump completo: así una carpeta a
-  # medio descargar no se pisa con un .exe suelto de otra parte.
-  if [ -n "$game" ] && have_dump "$game" && [ "$game" != "$prev" ]; then
-    sed -i "s|^GAME=.*|GAME=\"$game\"|" "$root/run.conf"
-    echo "Juego:    $game  (ruta actualizada en run.conf)"
-  elif [ -n "$game" ]; then
-    echo "Juego:    $game"
-  else
-    echo "Juego:    no encuentro game_scarlett_master.exe — revisa GAME= en run.conf"
-  fi
-  if [ -n "$game" ] && ! compgen -G "$game/*.rpf" >/dev/null; then
-    echo "Aviso:    no hay ningún .rpf en esa carpeta; el dump parece incompleto."
-  elif [ -n "$game" ] && [ ! -f "$game/game_scarlett_master.exe" ]; then
-    echo "Aviso:    falta game_scarlett_master.exe en esa carpeta (descarga sin terminar)."
-  fi
+if [[ ! -d "$VICTORY_ROOT" ]]; then
+    echo "ERROR: No se encuentra VIctory-xmem en $VICTORY_ROOT" >&2
+    exit 1
 fi
 
-release="target/x86_64-pc-windows-msvc/release/victory.exe"
-diag="target/x86_64-pc-windows-msvc/diag/victory.exe"
-
-if [ ! -f "$release" ] && [ ! -f "$diag" ]; then
-  echo "El juego todavía no está compilado en este checkout."
-  echo "Falta ./setup.sh (y sus dependencias: rustup, clang-cl, mingw64, widl…)."
-  echo
-  read -r -p "¿Ejecutar ./setup.sh ahora? [s/N] " answer || answer=n
-  case "${answer:-n}" in
-    [sSyY]*)
-      ./setup.sh
-      if (( $? != 0 )); then
-        echo
-        echo "setup.sh falló (el error está arriba)."
-        pause
-        exit 1
-      fi
-      ;;
-    *) exit 0 ;;
-  esac
+if [[ ! -f "$VICTORY_ROOT/run.conf" ]]; then
+    echo "Creando run.conf con GAME=$GAME_DIR"
+    cat > "$VICTORY_ROOT/run.conf" <<EOF
+# Configuración GTA VI para VIctory-xmem
+GAME="$GAME_DIR"
+CONSOLE=series-x
+VICTORY_PRESET=medium
+VICTORY_OUTPUT=2560x1440
+VICTORY_FULLSCREEN=1
+VICTORY_TILE_HEAP_MB=3977
+EOF
 fi
 
-./run.sh play
-rc=$?
-if (( rc != 0 )); then
-  echo
-  echo "run.sh salió con código $rc."
-  pause
-fi
-exit "$rc"
+cd "$VICTORY_ROOT"
+exec ./run.sh play
