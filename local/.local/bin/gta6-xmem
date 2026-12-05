@@ -57,26 +57,46 @@ conf_game() {
   ( set +u; GAME=; . "$root/run.conf" >/dev/null 2>&1; printf '%s' "${GAME:-}" )
 }
 
+# Un dump sirve si tiene el ejecutable Y al menos un .rpf: un .exe suelto (una
+# descarga suelta, o el que quedó en la raíz de la partición) no es un dump.
+have_dump() {
+  [ -f "$1/game_scarlett_master.exe" ] && compgen -G "$1/*.rpf" >/dev/null
+}
+
 locate_game() {
-  local game=$1 d f
-  if [ -n "$game" ] && [ -f "$game/game_scarlett_master.exe" ]; then echo "$game"; return; fi
+  local game=$1 d f loose=""
+  if [ -n "$game" ] && have_dump "$game"; then echo "$game"; return; fi
+  # Un dump en curso (tiene los .rpf, aún sin el .exe) también se respeta.
+  if [ -n "$game" ] && compgen -G "$game/*.rpf" >/dev/null; then echo "$game"; return; fi
   for d in "/run/media/$USER" "$HOME/Games" "$HOME/Escritorio/Games" "$HOME/Descargas" "$HOME"; do
     [ -d "$d" ] || continue
-    f=$(find "$d" -maxdepth 4 -name game_scarlett_master.exe -printf '%h\n' 2>/dev/null | head -n1)
-    if [ -n "$f" ]; then echo "$f"; return; fi
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      if have_dump "$f"; then echo "$f"; return; fi
+      [ -n "$loose" ] || loose=$f
+    done < <(find "$d" -maxdepth 4 -name game_scarlett_master.exe -printf '%h\n' 2>/dev/null)
   done
+  if [ -n "$loose" ]; then echo "$loose"; return; fi
+  if [ -n "$game" ] && [ -f "$game/game_scarlett_master.exe" ]; then echo "$game"; fi
 }
 
 if [ -f "$root/run.conf" ]; then
   prev=$(conf_game)
   game=$(locate_game "$prev")
-  if [ -n "$game" ] && [ "$game" != "$prev" ]; then
+  # Solo se reescribe run.conf cuando hay un dump completo: así una carpeta a
+  # medio descargar no se pisa con un .exe suelto de otra parte.
+  if [ -n "$game" ] && have_dump "$game" && [ "$game" != "$prev" ]; then
     sed -i "s|^GAME=.*|GAME=\"$game\"|" "$root/run.conf"
     echo "Juego:    $game  (ruta actualizada en run.conf)"
   elif [ -n "$game" ]; then
     echo "Juego:    $game"
   else
     echo "Juego:    no encuentro game_scarlett_master.exe — revisa GAME= en run.conf"
+  fi
+  if [ -n "$game" ] && ! compgen -G "$game/*.rpf" >/dev/null; then
+    echo "Aviso:    no hay ningún .rpf en esa carpeta; el dump parece incompleto."
+  elif [ -n "$game" ] && [ ! -f "$game/game_scarlett_master.exe" ]; then
+    echo "Aviso:    falta game_scarlett_master.exe en esa carpeta (descarga sin terminar)."
   fi
 fi
 
