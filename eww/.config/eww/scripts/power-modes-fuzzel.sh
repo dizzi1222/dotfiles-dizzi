@@ -39,6 +39,12 @@ fi
 
 GAME_SCRIPT="$HOME/.config/eww/scripts/toggle-game-mode.sh"
 
+# Perfil de energía — cadena de fallback (cada comando se conserva, condicional):
+#   1) powerprofilesctl  → PPD nativo (GNOME/Fedora/Arch)
+#   2) tuned-adm         → Bazzite: tuned-ppd expone la API pero SIN CLI, así que
+#                          se usan los perfiles *-bazzite del sistema
+#   3) cpupower          → fallback clásico (governor directo)
+
 # Función helper para TLP charge
 apply_charge() {
     local fullcharge="$1"
@@ -92,6 +98,8 @@ case "$CHOICE" in
         apply_charge true
         if command -v powerprofilesctl >/dev/null 2>&1; then
             powerprofilesctl set power-saver
+        elif command -v tuned-adm >/dev/null 2>&1; then
+            tuned-adm profile powersave-bazzite
         else
             cpupower frequency-set -g powersave 2>/dev/null || true
         fi
@@ -104,6 +112,8 @@ case "$CHOICE" in
         apply_charge false
         if command -v powerprofilesctl >/dev/null 2>&1; then
             powerprofilesctl set balanced
+        elif command -v tuned-adm >/dev/null 2>&1; then
+            tuned-adm profile balanced-bazzite
         else
             cpupower frequency-set -g powersave 2>/dev/null || true
         fi
@@ -123,6 +133,8 @@ case "$CHOICE" in
             apply_charge true
             if command -v powerprofilesctl >/dev/null 2>&1; then
                 powerprofilesctl set performance
+            elif command -v tuned-adm >/dev/null 2>&1; then
+                tuned-adm profile throughput-performance-bazzite
             else
                 cpupower frequency-set -g performance 2>/dev/null || true
             fi
@@ -131,6 +143,8 @@ case "$CHOICE" in
             apply_charge false
             if command -v powerprofilesctl >/dev/null 2>&1; then
                 powerprofilesctl set balanced
+            elif command -v tuned-adm >/dev/null 2>&1; then
+                tuned-adm profile balanced-bazzite
             else
                 cpupower frequency-set -g powersave 2>/dev/null || true
             fi
@@ -162,6 +176,8 @@ case "$CHOICE" in
         apply_charge false
         if command -v powerprofilesctl >/dev/null 2>&1; then
             powerprofilesctl set balanced
+        elif command -v tuned-adm >/dev/null 2>&1; then
+            tuned-adm profile balanced-bazzite
         else
             cpupower frequency-set -g powersave 2>/dev/null || true
         fi
