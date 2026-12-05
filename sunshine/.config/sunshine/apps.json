@@ -13,6 +13,28 @@
         },
         {
             "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_194558.png",
+            "name": "Arknights Endfield",
+            "output": "steam steam://rungameid/4732690",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_292809.png",
+            "name": "Azur Promilia",
+            "output": "/usr/bin/flatpak run io.github.frostlinuxdev.Nadare launch -p \"azur-promilia\"",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
             "cmd": "env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/85",
             "elevated": false,
             "exclude-global-prep-cmd": false,
@@ -24,6 +46,17 @@
         },
         {
             "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_139391.png",
+            "name": "Blue Archive",
+            "output": "steam steam://rungameid/3557620",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
             "cmd": "flatpak-spawn --host /var/home/diego/.local/bin/bloodborne --play",
             "elevated": false,
             "exclude-global-prep-cmd": false,
@@ -31,6 +64,17 @@
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_14647.png",
             "name": "Bloodborne",
             "output": "",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_196549.png",
+            "name": "Brown Dust II",
+            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"bd2\"",
             "wait-all": true
         },
         {
@@ -61,6 +105,17 @@
         },
         {
             "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_417641.png",
+            "name": "Genshin Impact",
+            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"genshin\"",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
             "cmd": "steam steam://rungameid/12762026872309547008",
             "elevated": false,
             "exclude-global-prep-cmd": false,
@@ -68,6 +123,17 @@
             "image-path": "/home/diego/.config/sunshine/covers/igdb_38693.png",
             "name": "Geometry Dash",
             "output": "env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/79",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"nikke\"",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_378742.png",
+            "name": "Goddess of Victory: NIKKE",
+            "output": "",
             "wait-all": true
         },
         {
@@ -105,6 +171,17 @@
         },
         {
             "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_380531.png",
+            "name": "Honkai: Star Rail",
+            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"hsr\"",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
             "cmd": "prismlauncher",
             "elevated": false,
             "exclude-global-prep-cmd": false,
@@ -120,31 +197,9 @@
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
-            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_194558.png",
-            "name": "Nadare Arknights Endfield",
-            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
-            "wait-all": true
-        },
-        {
-            "auto-detach": true,
-            "cmd": "",
-            "elevated": false,
-            "exclude-global-prep-cmd": false,
-            "exit-timeout": 5,
-            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_292809.png",
-            "name": "Nadare Azur Promilia",
-            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
-            "wait-all": true
-        },
-        {
-            "auto-detach": true,
-            "cmd": "",
-            "elevated": false,
-            "exclude-global-prep-cmd": false,
-            "exit-timeout": 5,
-            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_343335.png",
-            "name": "Nadare Silver Palace",
-            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_426688.png",
+            "name": "Neverness to Everness",
+            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"nte\"",
             "wait-all": true
         },
         {
@@ -181,6 +236,17 @@
             "wait-all": true
         },
         {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_343335.png",
+            "name": "Silver Palace",
+            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
+            "wait-all": true
+        },
+        {
             "detached": [
                 "setsid steam steam://open/bigpicture"
             ],
@@ -202,6 +268,28 @@
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_182313.png",
             "name": "The Legend of Zelda: Ocarina of Time Remake",
             "output": "/var/home/diego/dotfiles-dizzi/local/.local/bin/juegos/zelda-remake-oot.sh",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_202956.png",
+            "name": "Wuthering Waves",
+            "output": "steam steam://rungameid/3513350",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_411735.png",
+            "name": "Zenless Zone Zero",
+            "output": "steam steam://rungameid/4162040",
             "wait-all": true
         }
     ],
