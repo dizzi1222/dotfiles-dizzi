@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bloodborne (oficial, Seamless co-op)
+Comment=Build oficial de bbport, sin el mapa Hunter's Atlas
+Exec=env BBPORT_EDITION=oficial /home/diego/.local/bin/bloodborne
+Icon=/home/diego/.local/share/icons/hicolor/256x256/apps/bloodborne-bbport.png
+Terminal=false
+Categories=Game;
