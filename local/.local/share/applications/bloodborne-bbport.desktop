@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Bloodborne (bbport)
-Comment=Launcher nativo de Bloodborne sobre bbport (AppImage)
+Name=Bloodborne Atlas (bbport)
+Comment=Bloodborne con el mapa Hunter's Atlas (bbport, AppImage)
 Exec=/home/diego/.local/bin/bloodborne
-Icon=bloodborne-bbport
+Icon=/home/diego/.local/share/icons/hicolor/256x256/apps/bloodborne-bbport.png
 Terminal=false
 Categories=Game;
 StartupWMClass=io.github.bbport.Launcher
