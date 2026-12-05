@@ -1,6 +1,13 @@
+[ExtractDialog]
+1920x1080 screen: Height=600
+1920x1080 screen: Width=1280
+
 [General]
 Version=202
 ViewPropsTimestamp=2026,2,16,18,56,41.236
+
+[IconsMode]
+PreviewSize=224
 
 [KFileDialog Settings]
 Places Icons Auto-resize=false
