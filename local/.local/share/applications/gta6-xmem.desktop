@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=GTA VI (VIctory xmem)
+Name=GTA VI (VIctory xmem GCN5)
 GenericName=Grand Theft Auto VI
-Comment=Grand Theft Auto VI (build de Xbox Series X) en Linux con RADV xmem
-Exec=/home/diego/.local/bin/gta6-xmem
+Comment=Grand Theft Auto VI (build de Xbox Series X) en Linux con RADV xmem + mesh expansion + wave32-in-64 para la Vega 56 (GCN5)
+Exec=env "VICTORY_ROOT=/run/media/diego/Linux Hynix/VIctory-xmem-gcn5" /home/diego/.local/bin/gta6-xmem
 Icon=/home/diego/.local/share/icons/gta6-xmem.png
 Terminal=true
 StartupNotify=false
 Categories=Game;
-Keywords=gta;gta6;gta vi;victory;xmem;rockstar;
+Keywords=gta;gta6;gta vi;victory;xmem;rockstar;vega;gcn5;wave32;
