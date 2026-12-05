@@ -44,7 +44,7 @@ de juego no hubo throttling térmico: CPU a 3.6–4.1 GHz y Vega al 91–99 % co
 
 ```ini
 upscaler=fsr3
-preset=1            # Quality: escena 1280x720 -> 1920x1080
+preset=2            # Balanced: escena 1130x635 -> 1920x1080
 output_res=1920x1080
 frame_gen=off
 live_resolution=0
