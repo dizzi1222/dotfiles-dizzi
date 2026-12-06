@@ -1,0 +1,153 @@
+diff --git a/src/configSchema.json b/src/configSchema.json
+index 1d88d82..cb55f08 100644
+--- a/src/configSchema.json
++++ b/src/configSchema.json
+@@ -420,6 +420,14 @@
+           "type": "boolean",
+           "description": "Appy the artwork as the MPRIS background and blur it",
+           "default": true
++        },
++        "app-icon-cover": {
++          "type": "array",
++          "description": "Players (regex on the bus name) whose cover shows the app icon from DesktopEntry. Their artwork is only used for the blurred background.",
++          "items": {
++            "type": "string"
++          },
++          "default": []
+         }
+       }
+     },
+diff --git a/src/controlCenter/widgets/mpris/mpris.vala b/src/controlCenter/widgets/mpris/mpris.vala
+index 1241e09..6ae34a6 100644
+--- a/src/controlCenter/widgets/mpris/mpris.vala
++++ b/src/controlCenter/widgets/mpris/mpris.vala
+@@ -4,6 +4,7 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+         int image_radius;
+         bool blur;
+         string[] blacklist;
++        string[] app_icon_cover;
+     }
+ 
+     public class Mpris : BaseWidget {
+@@ -111,6 +112,20 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+                         mpris_config.blacklist[i] = blacklist.get_string_element (i);
+                     }
+                 }
++
++                // Players whose cover is the app icon (DesktopEntry); their album
++                // art only fills the blurred background
++                Json.Array ? app_icon_cover = get_prop_array (config, "app-icon-cover");
++                if (app_icon_cover != null) {
++                    mpris_config.app_icon_cover = new string[app_icon_cover.get_length ()];
++                    for (int i = 0; i < app_icon_cover.get_length (); i++) {
++                        if (app_icon_cover.get_element (i).get_node_type () != Json.NodeType.VALUE) {
++                            warning ("app-icon-cover entries should be strings");
++                            continue;
++                        }
++                        mpris_config.app_icon_cover[i] = app_icon_cover.get_string_element (i);
++                    }
++                }
+             }
+ 
+             hide ();
+@@ -169,7 +184,8 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+         }
+ 
+         private void add_player (string name, MprisSource source) {
+-            MprisPlayer player = new MprisPlayer (source, mpris_config);
++            MprisPlayer player = new MprisPlayer (source, mpris_config,
++                                                  matches_any (mpris_config.app_icon_cover, name));
+             player.get_style_context ().add_class ("%s-player".printf (css_class_name));
+             carousel.prepend (player);
+             players.set (name, player);
+@@ -213,6 +229,16 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+             carousel.scroll_to (children.nth_data (position));
+         }
+ 
++        private static bool matches_any (string[] patterns, string name) {
++            foreach (string pattern in patterns) {
++                if (pattern == null || pattern.length == 0) continue;
++                if (GLib.Regex.match_simple (pattern, name, GLib.RegexCompileFlags.JAVASCRIPT_COMPAT, 0)) {
++                    return true;
++                }
++            }
++            return false;
++        }
++
+         private bool is_blacklisted (string name) {
+             foreach (string blacklistedPattern in mpris_config.blacklist) {
+                 if (blacklistedPattern == null || blacklistedPattern.length == 0) {
+diff --git a/src/controlCenter/widgets/mpris/mpris_player.vala b/src/controlCenter/widgets/mpris/mpris_player.vala
+index be78b28..07f4762 100644
+--- a/src/controlCenter/widgets/mpris/mpris_player.vala
++++ b/src/controlCenter/widgets/mpris/mpris_player.vala
+@@ -42,10 +42,14 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+         private Granite.Drawing.BufferSurface ? blurred_cover_surface = null;
+ 
+         private unowned Config mpris_config;
++        // Cover = DesktopEntry icon; the album art only fills the blurred background
++        private bool app_icon_cover = false;
+ 
+-        public MprisPlayer (MprisSource source, Config mpris_config) {
++        public MprisPlayer (MprisSource source, Config mpris_config,
++                            bool app_icon_cover = false) {
+             Object (source: source);
+             this.mpris_config = mpris_config;
++            this.app_icon_cover = app_icon_cover;
+ 
+             source.properties_changed.connect (properties_changed);
+ 
+@@ -182,6 +186,8 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+                 switch (key) {
+                     case "DesktopEntry":
+                         update_desktop_entry ();
++                        // With app-icon-cover the cover is the DesktopEntry icon
++                        if (app_icon_cover) update_album_art.begin (metadata);
+                         break;
+                     case "PlaybackStatus":
+                     case "CanPause":
+@@ -316,8 +322,13 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+         private async void update_album_art (HashTable<string, Variant> metadata) {
+             if ("mpris:artUrl" in metadata) {
+                 string url = metadata["mpris:artUrl"].get_string ();
+-                if (url == prev_art_url) return;
+-                prev_art_url = url;
++                // With app-icon-cover the cover also changes with the DesktopEntry
++                string art_key = url;
++                if (app_icon_cover && desktop_entry is DesktopAppInfo) {
++                    art_key = "%s|%s".printf (url, desktop_entry.get_id () ?? "");
++                }
++                if (art_key == prev_art_url) return;
++                prev_art_url = art_key;
+ 
+                 int scale = get_style_context ().get_scale ();
+ 
+@@ -355,6 +366,12 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+                                                                          mpris_config.image_size,
+                                                                          mpris_config.image_size);
+                     this.blurred_cover_surface = null;
++                    // app-icon-cover: the art stays as the blurred background
++                    if (app_icon_cover && set_cover_from_app_icon ()) {
++                        surface.finish ();
++                        this.queue_draw ();
++                        return;
++                    }
+                     surface = Functions.round_surface (surface,
+                                                        mpris_config.image_size,
+                                                        mpris_config.image_size,
+@@ -405,6 +422,15 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+             }
+         }
+ 
++        /** Shows the DesktopEntry icon as the cover. False when there is no icon. */
++        private bool set_cover_from_app_icon () {
++            if (!(desktop_entry is DesktopAppInfo)) return false;
++            Icon ? icon = desktop_entry.get_icon ();
++            if (icon == null) return false;
++            album_art.set_from_gicon (icon, Gtk.IconSize.INVALID);
++            return true;
++        }
++
+         private void update_button_shuffle (HashTable<string, Variant> metadata) {
+             if (!(button_shuffle is Gtk.Widget)) return;
+ 

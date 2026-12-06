@@ -12,7 +12,10 @@ def action($name): ($home + "/scripts/swaync-bazzite-action.sh" | @sh) + " " + $
     | .["backlight#keyboard"] = {label: "󰌌", device: "tpacpi::kbd_backlight", subsystem: "leds"}
     # swaync 0.11.0: si falta "image-size", get_prop<int> devuelve 0 en vez de null y la carátula
     # se escala a 0x0 (sale vacía). Se fijan los valores por defecto de swaync; el config compartido gana.
-    | .mpris = ({"image-size": 96, "image-radius": 12} + (.mpris // {}) + {blacklist: ["firefox"]})
+    # app-icon-cover (parche swaync-bazzite-mpris-app-icon.patch): en el proxy del navegador la
+    # carátula es el logo del sitio (DesktopEntry) y la miniatura queda de fondo desenfocado.
+    | .mpris = ({"image-size": 96, "image-radius": 12} + (.mpris // {})
+        + {blacklist: ["firefox"], "app-icon-cover": ["artproxy"]})
     | .["buttons-grid"].actions |= map(
         if .command == "hyprctl dispatch exit" then .command = action("logout")
         elif .command == "hyprlock" then .command = action("lock")
