@@ -53,7 +53,8 @@ DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "mpris-art"
 APPS_DIR = DATA_HOME / "applications"
 YT_RE = re.compile(r"(?:youtube\.com/watch\?(?:.*&)?v=|youtu\.be/|youtube\.com/shorts/)([\w-]{11})")
-KICK_RE = re.compile(r"^https?://(?:www\.)?kick\.com/([\w-]+)/?(?:[?#].*)?$")
+KICK_RE = re.compile(r"^https?://(?:www\.)?kick\.com/([\w-]+)/?(?:\?#.*)?$")
+TWITCH_RE = re.compile(r"^https?://(?:www\.)?twitch\.tv/(?:videos/(\d+)|(?!directory\b|videos\b|login\b|signup\b|p\b|about\b|jobs\b|blog\b|press\b|brand\b|legal\b|privacy\b|terms\b|security\b|advertise\b|developers\b|help\b|support\b|community\b|creator\b|partner\b|affiliate\b|extensions\b|drops\b|inventory\b|clips\b)([\w-]+))/?(?:\?#.*)?$")
 URL_RE = re.compile(r"https?://[^\s\"']+")
 # GdkPixbuf solo trae JPEG y PNG integrados (no hay loader de WebP en el host).
 IMAGE_TYPES = {b"\xff\xd8\xff": ".jpg", b"\x89PNG": ".png"}
@@ -141,7 +142,7 @@ def http_get(url):
 
 
 def thumbnail_url(page_url):
-  """(URL de la miniatura o None, vigencia en segundos) para un vídeo de YouTube o un directo de Kick."""
+  """(URL de la miniatura o None, vigencia en segundos) para un vídeo de YouTube, un directo de Kick o Twitch."""
   match = YT_RE.search(page_url)
   if match:
     return f"https://i.ytimg.com/vi/{match.group(1)}/hqdefault.jpg", float("inf")
@@ -150,6 +151,14 @@ def thumbnail_url(page_url):
     data = json.loads(http_get(f"https://kick.com/api/v2/channels/{match.group(1)}/livestream"))
     live = (data or {}).get("data") or {}
     return (live.get("thumbnail") or {}).get("src"), LIVE_TTL
+  match = TWITCH_RE.match(page_url)
+  if match:
+    # match.group(1) = video ID (VOD), match.group(2) = channel name (live)
+    if match.group(1):  # VOD: https://twitch.tv/videos/123456789
+      # Twitch no expone miniatura pública de VOD sin API autenticada; se usa el CDN genérico
+      return f"https://static-cdn.jtvnw.net/cf_vods/d2nvs31859zcd8/{match.group(1)}/thumb/thumb-1280x720.jpg", LIVE_TTL
+    else:  # live: https://twitch.tv/channelname
+      return f"https://static-cdn.jtvnw.net/previews-ttv/live_user_{match.group(2)}-1280x720.jpg", LIVE_TTL
   return None, float("inf")
 
 
