@@ -13,24 +13,24 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "steam steam://rungameid/4732690",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_194558.png",
             "name": "Arknights Endfield",
-            "output": "steam steam://rungameid/4732690",
+            "output": "/usr/bin/steam",
             "wait-all": true
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"azur-promilia\"",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_292809.png",
             "name": "Azur Promilia",
-            "output": "/usr/bin/flatpak run io.github.frostlinuxdev.Nadare launch -p \"azur-promilia\"",
+            "output": "/usr/bin/flatpak",
             "wait-all": true
         },
         {
@@ -46,17 +46,6 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
-            "elevated": false,
-            "exclude-global-prep-cmd": false,
-            "exit-timeout": 5,
-            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_139391.png",
-            "name": "Blue Archive",
-            "output": "steam steam://rungameid/3557620",
-            "wait-all": true
-        },
-        {
-            "auto-detach": true,
             "cmd": "flatpak-spawn --host /var/home/diego/.local/bin/bloodborne --play",
             "elevated": false,
             "exclude-global-prep-cmd": false,
@@ -68,13 +57,24 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "steam steam://rungameid/3557620",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_139391.png",
+            "name": "Blue Archive",
+            "output": "/usr/bin/steam",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"bd2\"",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_196549.png",
             "name": "Brown Dust II",
-            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"bd2\"",
+            "output": "/usr/bin/flatpak",
             "wait-all": true
         },
         {
@@ -105,13 +105,13 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"genshin\"",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_417641.png",
             "name": "Genshin Impact",
-            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"genshin\"",
+            "output": "/usr/bin/flatpak",
             "wait-all": true
         },
         {
@@ -133,7 +133,18 @@
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_378742.png",
             "name": "Goddess of Victory: NIKKE",
-            "output": "",
+            "output": "/usr/bin/flatpak",
+            "wait-all": true
+        },
+        {
+            "auto-detach": true,
+            "cmd": "waydroid app launch com.kakaogames.gdts I",
+            "elevated": false,
+            "exclude-global-prep-cmd": false,
+            "exit-timeout": 5,
+            "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_133433.png",
+            "name": "Guardian Tales",
+            "output": "/usr/bin/waydroid",
             "wait-all": true
         },
         {
@@ -171,13 +182,13 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"hsr\"",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_380531.png",
             "name": "Honkai: Star Rail",
-            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"hsr\"",
+            "output": "/usr/bin/flatpak",
             "wait-all": true
         },
         {
@@ -193,13 +204,13 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"nte\"",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_426688.png",
             "name": "Neverness to Everness",
-            "output": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"nte\"",
+            "output": "",
             "wait-all": true
         },
         {
@@ -237,13 +248,13 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "flatpak run io.github.frostlinuxdev.Nadare launch -p \"silver\"",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_343335.png",
             "name": "Silver Palace",
-            "output": "/usr/bin/flatpak run --branch=master --arch=x86_64 --command=nadare io.github.frostlinuxdev.Nadare",
+            "output": "/usr/bin/flatpak",
             "wait-all": true
         },
         {
@@ -272,24 +283,24 @@
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "steam steam://rungameid/3513350",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_202956.png",
             "name": "Wuthering Waves",
-            "output": "steam steam://rungameid/3513350",
+            "output": "/usr/bin/steam",
             "wait-all": true
         },
         {
             "auto-detach": true,
-            "cmd": "",
+            "cmd": "steam steam://rungameid/4162040",
             "elevated": false,
             "exclude-global-prep-cmd": false,
             "exit-timeout": 5,
             "image-path": "/home/diego/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/covers/igdb_411735.png",
             "name": "Zenless Zone Zero",
-            "output": "steam steam://rungameid/4162040",
+            "output": "/usr/bin/steam",
             "wait-all": true
         }
     ],

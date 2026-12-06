@@ -384,14 +384,17 @@ Flujo: `feat/m3-cat-ui-global` → merge a → `feat/m3-cat-hub` → PR a `dev` 
 
 ## NixOS Config (thinkpad-x1e2)
 
-> ⚠️ **WORKFLOW ACTUAL: NO es GNU Stow ni GNU Stow dotfiles.** Toda la config de
-> apps (opencode, hypr, nvim, ghostty, starship, etc.) vive en
-> `~/dotfiles-dizzi/<app>/` y se **home-manager** la enlaza vía symlinks
-> (out-of-store) a las rutas XDG esperadas. El mapeo está en
-> `~/dotfiles-dizzi/nixconf/home-manager/home.nix` (sección `home.file`).
-> **NO revisar/verificar si la config está "stoweada"** — ya no hay Stow; las
-> ediciones se hacen SIEMPRE sobre la fuente en `~/dotfiles-dizzi/` y se aplican
-> con `home-manager switch` (o `~/.local/bin/nixconf-rebuild`).
+> ℹ️ **Esta sección describe el setup NixOS antiguo (rama `nixos`), NO la máquina actual.**
+> En Bazzite (`main`) la config de apps (opencode, hypr, nvim, swaync, etc.) vive en
+> `~/dotfiles-dizzi/<app>/` y se enlaza con **GNU Stow** (`stow local`, etc.).
+> Antes de editar, verifica los symlinks reales (`readlink -f`) en vez de asumir home-manager.
+> Las ediciones van SIEMPRE sobre la fuente en `~/dotfiles-dizzi/`.
+>
+> **Regla de stow (Bazzite):** nunca usar `stow --adopt`. Para archivos que la app reescribe
+> (Steam borra los symlinks), **copiar, no symlink**: el archivo de `$HOME` es real y el repo
+> guarda una copia. Ejemplo: `~/.local/share/Steam/userdata/*/config/shortcuts.vdf` es un archivo
+> real, excluido de stow mediante `local/.stow-local-ignore`. Gana la versión viva de Steam;
+> cerrar Steam antes de sincronizar copiando hacia el repo.
 
 ### Flake structure
 ```
