@@ -10,7 +10,9 @@ def action($name): ($home + "/scripts/swaync-bazzite-action.sh" | @sh) + " " + $
 | .["widget-config"] |= (
     del(.slider, .["slider#vanzuh"])
     | .["backlight#keyboard"] = {label: "󰌌", device: "tpacpi::kbd_backlight", subsystem: "leds"}
-    | .mpris = ((.mpris // {}) + {blacklist: ["firefox"]})
+    # swaync 0.11.0: si falta "image-size", get_prop<int> devuelve 0 en vez de null y la carátula
+    # se escala a 0x0 (sale vacía). Se fijan los valores por defecto de swaync; el config compartido gana.
+    | .mpris = ({"image-size": 96, "image-radius": 12} + (.mpris // {}) + {blacklist: ["firefox"]})
     | .["buttons-grid"].actions |= map(
         if .command == "hyprctl dispatch exit" then .command = action("logout")
         elif .command == "hyprlock" then .command = action("lock")

@@ -34,11 +34,14 @@
   margin-bottom: 12px;
 }
 
+/* swaync 0.11 (Bazzite) no tiene la capa .mpris-overlay de la 0.12 (CachyOS), que ponía
+   16px de padding y rgba(0, 0, 0, 0.55) sobre la carátula desenfocada. En la 0.11 el
+   desenfoque se pinta DEBAJO de este background, así que aquí se replica: 3px + 16px. */
 .control-center .widget-mpris-player {
-  background: alpha(@background, 0.6);
+  background: rgba(0, 0, 0, 0.55);
   border-radius: 16px;
   border: 1px solid alpha(@color6, 0.3);
-  padding: 3px;
+  padding: 19px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
   min-height: 90px;
 }
