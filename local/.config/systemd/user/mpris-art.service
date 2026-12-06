@@ -1,0 +1,13 @@
+[Unit]
+Description=Proxy MPRIS con carátula para Firefox (miniatura de YouTube)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mpris-art-proxy
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
