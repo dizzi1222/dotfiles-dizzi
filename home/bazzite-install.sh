@@ -1457,15 +1457,21 @@ SWAYNC_VERSION="0.11.0"
 SWAYNC_TAG="v${SWAYNC_VERSION}"
 SWAYNC_BIN="$HOME/.local/bin/swaync"
 SWAYNC_SOURCE="$HOME/build-swaync"
+# Parche propio: en el proxy MPRIS del navegador la carátula es el logo del sitio y la
+# miniatura queda de fondo (opción app-icon-cover, ver swaync-bazzite-config.jq).
+SWAYNC_PATCH="$HOME/dotfiles-dizzi/home/scripts/swaync-bazzite-mpris-app-icon.patch"
+SWAYNC_PATCH_ID=$(sha256sum "$SWAYNC_PATCH" | cut -c1-16)
+SWAYNC_PATCH_STAMP="$HOME/.local/lib/swaync/patch.sha256"
 SWAYNC_CURRENT_VERSION=""
 if [ -x "$SWAYNC_BIN" ]; then
   SWAYNC_CURRENT_VERSION=$(timeout 5 "$SWAYNC_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
 fi
 
-if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bin/swaync-client" ]; then
+if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bin/swaync-client" ] ||
+  [ "$(cat "$SWAYNC_PATCH_STAMP" 2>/dev/null || true)" != "$SWAYNC_PATCH_ID" ]; then
   if ! command -v distrobox >/dev/null 2>&1; then
     echo "  ⚠️  Instala distrobox para actualizar SwayNC a ${SWAYNC_VERSION}."
-  elif gum confirm "¿Compilar SwayNC ${SWAYNC_VERSION} en distrobox 'build'?"; then
+  elif gum confirm "¿Compilar SwayNC ${SWAYNC_VERSION} (con parche MPRIS) en distrobox 'build'?"; then
     if ! distrobox list | awk -F '|' '$2 ~ /build/ {found = 1} END {exit !found}'; then
       distrobox create --name build --image registry.fedoraproject.org/fedora:45 --yes
     fi
@@ -1473,6 +1479,15 @@ if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bi
       git clone --depth 1 --branch "$SWAYNC_TAG" \
         https://github.com/ErikReider/SwayNotificationCenter.git "$SWAYNC_SOURCE"
     else
+      # El único cambio local admitido es el parche propio: se retira la copia aplicada
+      # (o el parche actual) y se vuelve a aplicar tras el checkout.
+      if [ -n "$(git -C "$SWAYNC_SOURCE" status --porcelain)" ]; then
+        for SWAYNC_OLD_PATCH in "$SWAYNC_SOURCE/.git/swaync-bazzite.patch" "$SWAYNC_PATCH"; do
+          if [ -f "$SWAYNC_OLD_PATCH" ] && git -C "$SWAYNC_SOURCE" apply -R "$SWAYNC_OLD_PATCH" 2>/dev/null; then
+            break
+          fi
+        done
+      fi
       if [ -n "$(git -C "$SWAYNC_SOURCE" status --porcelain)" ]; then
         echo "  ❌ $SWAYNC_SOURCE tiene cambios locales; no se actualizará SwayNC." >&2
         exit 1
@@ -1481,10 +1496,16 @@ if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bi
         "refs/tags/${SWAYNC_TAG}:refs/tags/${SWAYNC_TAG}"
       git -C "$SWAYNC_SOURCE" checkout --detach "$SWAYNC_TAG"
     fi
+    if ! git -C "$SWAYNC_SOURCE" apply "$SWAYNC_PATCH"; then
+      echo "  ❌ El parche $(basename "$SWAYNC_PATCH") no aplica sobre ${SWAYNC_TAG}." >&2
+      exit 1
+    fi
+    cp "$SWAYNC_PATCH" "$SWAYNC_SOURCE/.git/swaync-bazzite.patch"
     distrobox enter build -- bash -lc 'sudo dnf install -y vala meson sassc gtk3-devel gtk-layer-shell-devel libgee-devel json-glib-devel libhandy-devel granite-devel scdoc gobject-introspection-devel pulseaudio-libs-devel && cd ~/build-swaync && rm -rf build && meson setup build --prefix=$HOME/.local -Dsystemd-service=false -Dman-pages=false -Dzsh-completions=false -Dbash-completions=false -Dfish-completions=false && ninja -C build && ninja -C build install'
     mkdir -p "$HOME/.local/lib/swaync"
+    # --remove-destination crea inodos nuevos: un swaync en marcha conserva las bibliotecas mapeadas.
     distrobox enter build -- bash -lc \
-      'cp -a /usr/lib64/libgranite.so.6* /usr/lib64/libgee-0.8.so.2* ~/.local/lib/swaync/'
+      'cp -a --remove-destination /usr/lib64/libgranite.so.6* /usr/lib64/libgee-0.8.so.2* ~/.local/lib/swaync/'
     for SWAYNC_APP in swaync swaync-client; do
       SWAYNC_APP_BIN="$HOME/.local/bin/${SWAYNC_APP}"
       SWAYNC_REAL_BIN="${SWAYNC_APP_BIN}.real"
@@ -1511,8 +1532,9 @@ if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bi
         exit 1
       fi
     done
+    printf '%s\n' "$SWAYNC_PATCH_ID" >"$SWAYNC_PATCH_STAMP"
     SWAYNC_CURRENT_VERSION="$SWAYNC_VERSION"
-    echo "  ✓ SwayNC ${SWAYNC_VERSION} y swaync-client instalados."
+    echo "  ✓ SwayNC ${SWAYNC_VERSION} (con parche MPRIS) y swaync-client instalados."
   fi
 fi
 

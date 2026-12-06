@@ -9,8 +9,9 @@ genérica. Este proceso lee ese reproductor y se publica como org.mpris.MediaPla
 - mpris:artUrl, por orden: la carátula que mande el navegador; la miniatura del vídeo de
   YouTube o del directo de Kick (descargada en ~/.cache/mpris-art); el icono de la webapp del
   sitio en ~/.local/share/applications (Kick.png, Twitch.png...).
-- DesktopEntry: un .desktop del navegador que exista en el host (si hace falta, el id de su
-  app Flatpak), para que swaync use ese icono cuando no hay carátula.
+- DesktopEntry: la webapp del sitio (Kick.desktop, Twitch.desktop...) o, si no hay, un .desktop
+  del navegador que exista en el host (si hace falta, el id de su app Flatpak). swaync usa su
+  icono como carátula (con app-icon-cover, el logo; la miniatura queda de fondo desenfocado).
 
 Los controles (play/pause/next/prev) se reenvían al reproductor original.
 """
@@ -102,9 +103,9 @@ def icon_file(icon):
   return None
 
 
-def load_site_icons(apps_dir=None):
-  """Mapa host -> icono de las webapps del usuario (.desktop con una URL en Exec=)."""
-  icons = {}
+def load_site_apps(apps_dir=None):
+  """Mapa host -> (id del .desktop, icono) de las webapps del usuario (URL en Exec=)."""
+  apps = {}
   for desktop in sorted((apps_dir or APPS_DIR).glob("*.desktop")):
     entry = configparser.ConfigParser(interpolation=None, strict=False)
     try:
@@ -116,16 +117,16 @@ def load_site_icons(apps_dir=None):
     url = URL_RE.search(exec_line)
     path = icon_file(icon) if url and icon else None
     if path:
-      icons.setdefault(host_of(url.group(0)), path)
-  return icons
+      apps.setdefault(host_of(url.group(0)), (desktop.stem, path))
+  return apps
 
 
-def site_icon(icons, url):
-  """file:// del icono de la webapp cuyo host (o dominio padre) coincide con la URL."""
+def site_app(apps, url):
+  """(id del .desktop, icono) de la webapp cuyo host (o dominio padre) coincide con la URL."""
   host = host_of(url)
   while "." in host:
-    if host in icons:
-      return Path(icons[host]).as_uri()
+    if host in apps:
+      return apps[host]
     host = host.partition(".")[2]
   return None
 
@@ -195,18 +196,28 @@ class ArtResolver:
   def __init__(self):
     self.memo = {}  # page_url -> (file:// o None, instante de caducidad)
     self.tasks = {}  # page_url -> descarga en curso
-    self.icons = {}
-    self.icons_mtime = None
+    self.apps = {}
+    self.apps_mtime = None
 
-  def site_icon(self, page_url):
-    """Icono de la webapp del sitio; relee los .desktop si cambió ~/.local/share/applications."""
+  def site_app(self, page_url):
+    """Webapp del sitio (id, icono); relee los .desktop si cambió ~/.local/share/applications."""
     try:
       mtime = APPS_DIR.stat().st_mtime
     except OSError:
       mtime = None
-    if mtime != self.icons_mtime:
-      self.icons, self.icons_mtime = load_site_icons(), mtime
-    return site_icon(self.icons, page_url)
+    if mtime != self.apps_mtime:
+      self.apps, self.apps_mtime = load_site_apps(), mtime
+    return site_app(self.apps, page_url)
+
+  def site_icon(self, page_url):
+    """file:// del icono de la webapp del sitio, o None."""
+    app = self.site_app(page_url)
+    return Path(app[1]).as_uri() if app else None
+
+  def site_entry(self, page_url):
+    """Id del .desktop de la webapp del sitio (DesktopEntry), o None."""
+    app = self.site_app(page_url)
+    return app[0] if app else None
 
   async def cover(self, page_url):
     """Mejor carátula disponible: miniatura descargada o, mientras tanto, icono del sitio."""
@@ -233,16 +244,17 @@ class ArtResolver:
 # D-Bus interfaces
 
 class Root(ServiceInterface):
-  """Interfaz org.mpris.MediaPlayer2 con la identidad y el .desktop del navegador original."""
+  """Interfaz org.mpris.MediaPlayer2 con la identidad del navegador y el .desktop del sitio."""
 
   def __init__(self):
     super().__init__(ROOT_IF)
     self.source = None
+    self.browser_entry = ""
     self._identity = "Navegador"
     self._desktop_entry = ""
 
   async def follow(self, bus, name):
-    """Copia Identity y un DesktopEntry que exista en el host cuando cambia el reproductor."""
+    """Copia Identity y resuelve el DesktopEntry del navegador cuando cambia el reproductor."""
     if name == self.source:
       return
     self.source = name
@@ -250,16 +262,16 @@ class Root(ServiceInterface):
       identity = await call_get(bus, name, ROOT_IF, "Identity")
     except Exception:
       identity = self._identity
-    entry = await resolve_desktop_entry(bus, name)
-    changed = {}
+    self.browser_entry = await resolve_desktop_entry(bus, name)
     if identity != self._identity:
       self._identity = identity
-      changed["Identity"] = identity
+      self.emit_properties_changed({"Identity": identity})
+
+  def set_desktop_entry(self, entry):
+    """Publica el DesktopEntry (webapp del sitio o navegador) y avisa solo si cambió."""
     if entry != self._desktop_entry:
       self._desktop_entry = entry
-      changed["DesktopEntry"] = entry
-    if changed:
-      self.emit_properties_changed(changed)
+      self.emit_properties_changed({"DesktopEntry": entry})
 
   @dbus_property(access=PropertyAccess.READ)
   def Identity(self) -> "s":
@@ -494,8 +506,11 @@ async def sync(bus, root, player, resolver):
   meta = dict(raw)
   art = meta.get("mpris:artUrl")
   url = meta.get("xesam:url")
-  if not (art is not None and art.value) and url is not None and url.value:
-    cover = await resolver.cover(str(url.value))
+  page = str(url.value) if url is not None and url.value else ""
+  # Antes que Metadata: swaync (app-icon-cover) dibuja este icono como carátula.
+  root.set_desktop_entry((page and resolver.site_entry(page)) or root.browser_entry)
+  if not (art is not None and art.value) and page:
+    cover = await resolver.cover(page)
     if cover:
       meta["mpris:artUrl"] = Variant("s", cover)
   meta.setdefault("mpris:trackid", Variant("o", NO_TRACK))
