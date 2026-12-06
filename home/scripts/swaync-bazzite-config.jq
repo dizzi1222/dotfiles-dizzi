@@ -10,6 +10,7 @@ def action($name): ($home + "/scripts/swaync-bazzite-action.sh" | @sh) + " " + $
 | .["widget-config"] |= (
     del(.slider, .["slider#vanzuh"])
     | .["backlight#keyboard"] = {label: "󰌌", device: "tpacpi::kbd_backlight", subsystem: "leds"}
+    | .mpris = ((.mpris // {}) + {blacklist: ["firefox"]})
     | .["buttons-grid"].actions |= map(
         if .command == "hyprctl dispatch exit" then .command = action("logout")
         elif .command == "hyprlock" then .command = action("lock")
