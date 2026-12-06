@@ -1,14 +1,31 @@
 #!/home/diego/.local/share/mpris-art/venv/bin/python
-"""Proxy MPRIS que añade carátula (miniatura de YouTube) a los reproductores de Firefox.
+"""Proxy MPRIS que completa la carátula y el icono de los reproductores de Firefox/Zen.
 
-Firefox no publica mpris:artUrl para videos de YouTube, así que eww, playerctl y swaync
-se quedan sin carátula. Este proceso lee el reproductor de Firefox, completa artUrl con
-la miniatura de i.ytimg.com y se publica como org.mpris.MediaPlayer2.artproxy, reenviando
-los controles (play/pause/next/prev) al reproductor original.
+Zen (Flatpak) publica su reproductor como org.mpris.MediaPlayer2.firefox.instance_*, sin
+mpris:artUrl en YouTube ni en Kick y con DesktopEntry "zen", que no existe en el host (el real
+es app.zen_browser.zen.desktop). Por eso swaync, eww y playerctl mostraban la nota musical
+genérica. Este proceso lee ese reproductor y se publica como org.mpris.MediaPlayer2.artproxy:
+
+- mpris:artUrl, por orden: la carátula que mande el navegador; la miniatura del vídeo de
+  YouTube o del directo de Kick (descargada en ~/.cache/mpris-art); el icono de la webapp del
+  sitio en ~/.local/share/applications (Kick.png, Twitch.png...).
+- DesktopEntry: un .desktop del navegador que exista en el host (si hace falta, el id de su
+  app Flatpak), para que swaync use ese icono cuando no hay carátula.
+
+Los controles (play/pause/next/prev) se reenvían al reproductor original.
 """
 import asyncio
+import configparser
+import hashlib
+import json
+import os
 import re
 import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
 
 from dbus_fast import BusType, Message, MessageType, PropertyAccess, Variant
 from dbus_fast.aio import MessageBus
@@ -18,22 +35,239 @@ PREFIX = "org.mpris.MediaPlayer2."
 SOURCE_PREFIX = PREFIX + "firefox"
 OWN_NAME = PREFIX + "artproxy"
 PATH = "/org/mpris/MediaPlayer2"
+ROOT_IF = "org.mpris.MediaPlayer2"
 PLAYER_IF = "org.mpris.MediaPlayer2.Player"
 PROPS_IF = "org.freedesktop.DBus.Properties"
 NO_TRACK = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
 INTERVAL = 2.0
+HTTP_TIMEOUT = 8
+MAX_IMAGE_BYTES = 5_000_000
+FIRST_WAIT = 3.0  # espera a la primera miniatura para no mostrar el icono y cambiarlo enseguida
+LIVE_TTL = 600.0  # la miniatura de un directo se renueva cada 10 min
+RETRY_AFTER = 120.0  # una descarga fallida se reintenta a los 2 min
+CACHE_KEEP = 40
+# Kick (Cloudflare) rechaza el User-Agent por defecto de urllib.
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "mpris-art"
+APPS_DIR = DATA_HOME / "applications"
 YT_RE = re.compile(r"(?:youtube\.com/watch\?(?:.*&)?v=|youtu\.be/|youtube\.com/shorts/)([\w-]{11})")
+KICK_RE = re.compile(r"^https?://(?:www\.)?kick\.com/([\w-]+)/?(?:[?#].*)?$")
+URL_RE = re.compile(r"https?://[^\s\"']+")
+# GdkPixbuf solo trae JPEG y PNG integrados (no hay loader de WebP en el host).
+IMAGE_TYPES = {b"\xff\xd8\xff": ".jpg", b"\x89PNG": ".png"}
 
 
-class Root(ServiceInterface):
-  """Interfaz org.mpris.MediaPlayer2 (identidad y capacidades)."""
+# Desktop entries
+
+def data_dirs():
+  """Directorios XDG de datos, más los exports de Flatpak por si el servicio no los hereda."""
+  dirs = [DATA_HOME]
+  dirs += [Path(d) for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+  dirs += [DATA_HOME / "flatpak/exports/share", Path("/var/lib/flatpak/exports/share")]
+  return list(dict.fromkeys(dirs))
+
+
+def desktop_exists(entry):
+  """True si <entry>.desktop está instalado en algún directorio de aplicaciones XDG."""
+  return bool(entry) and any((d / "applications" / f"{entry}.desktop").is_file() for d in data_dirs())
+
+
+def flatpak_app_id(pid):
+  """Id Flatpak de un proceso (el proxy D-Bus de la app comparte su .flatpak-info), o None."""
+  info = configparser.ConfigParser(interpolation=None)
+  try:
+    info.read_string(Path(f"/proc/{pid}/root/.flatpak-info").read_text(encoding="utf-8"))
+  except (OSError, UnicodeDecodeError, configparser.Error):
+    return None
+  return info.get("Application", "name", fallback=None)
+
+
+# Site icons
+
+def host_of(url):
+  """Host de una URL sin www. ni m."""
+  host = (urllib.parse.urlsplit(url).hostname or "").lower()
+  return re.sub(r"^(?:www|m)\.", "", host)
+
+
+def icon_file(icon):
+  """Archivo del Icon= de un .desktop: ruta absoluta o nombre en ~/.local/share/icons/hicolor."""
+  if icon.startswith("/"):
+    return icon if os.path.isfile(icon) else None
+  for size in ("512x512", "256x256", "192x192", "128x128", "96x96", "64x64", "48x48"):
+    candidate = DATA_HOME / "icons/hicolor" / size / "apps" / f"{icon}.png"
+    if candidate.is_file():
+      return str(candidate)
+  return None
+
+
+def load_site_icons(apps_dir=None):
+  """Mapa host -> icono de las webapps del usuario (.desktop con una URL en Exec=)."""
+  icons = {}
+  for desktop in sorted((apps_dir or APPS_DIR).glob("*.desktop")):
+    entry = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+      entry.read(desktop, encoding="utf-8")
+      exec_line = entry.get("Desktop Entry", "Exec", fallback="")
+      icon = entry.get("Desktop Entry", "Icon", fallback="")
+    except (configparser.Error, UnicodeDecodeError):
+      continue
+    url = URL_RE.search(exec_line)
+    path = icon_file(icon) if url and icon else None
+    if path:
+      icons.setdefault(host_of(url.group(0)), path)
+  return icons
+
+
+def site_icon(icons, url):
+  """file:// del icono de la webapp cuyo host (o dominio padre) coincide con la URL."""
+  host = host_of(url)
+  while "." in host:
+    if host in icons:
+      return Path(icons[host]).as_uri()
+    host = host.partition(".")[2]
+  return None
+
+
+# Thumbnails
+
+def http_get(url):
+  """Descarga una URL (máx. MAX_IMAGE_BYTES) con User-Agent de navegador."""
+  request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+  with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
+    return response.read(MAX_IMAGE_BYTES)
+
+
+def thumbnail_url(page_url):
+  """(URL de la miniatura o None, vigencia en segundos) para un vídeo de YouTube o un directo de Kick."""
+  match = YT_RE.search(page_url)
+  if match:
+    return f"https://i.ytimg.com/vi/{match.group(1)}/hqdefault.jpg", float("inf")
+  match = KICK_RE.match(page_url)
+  if match:
+    data = json.loads(http_get(f"https://kick.com/api/v2/channels/{match.group(1)}/livestream"))
+    live = (data or {}).get("data") or {}
+    return (live.get("thumbnail") or {}).get("src"), LIVE_TTL
+  return None, float("inf")
+
+
+def prune_cache():
+  """Deja en la caché solo las CACHE_KEEP imágenes más recientes."""
+  try:
+    images = sorted(
+      (p for p in CACHE_DIR.iterdir() if p.suffix in (".jpg", ".png")),
+      key=lambda p: p.stat().st_mtime,
+      reverse=True,
+    )
+    for old in images[CACHE_KEEP:]:
+      old.unlink(missing_ok=True)
+  except OSError:
+    pass
+
+
+def save_image(data, key):
+  """Guarda una imagen JPEG/PNG en la caché y devuelve su file://; None si es otro formato."""
+  ext = next((e for magic, e in IMAGE_TYPES.items() if data.startswith(magic)), None)
+  if ext is None:
+    return None
+  CACHE_DIR.mkdir(parents=True, exist_ok=True)
+  path = CACHE_DIR / f"{hashlib.sha1(key.encode()).hexdigest()[:16]}{ext}"
+  with tempfile.NamedTemporaryFile(dir=CACHE_DIR, prefix=".", suffix=".tmp", delete=False) as tmp:
+    tmp.write(data)
+  os.replace(tmp.name, path)
+  prune_cache()
+  return path.as_uri()
+
+
+def fetch_art(page_url):
+  """Descarga la miniatura de la página; devuelve (file:// o None, vigencia en segundos)."""
+  thumb, ttl = thumbnail_url(page_url)
+  if not thumb:
+    return None, ttl
+  key = thumb if ttl == float("inf") else f"{thumb}@{int(time.time() // ttl)}"
+  return save_image(http_get(thumb), key), ttl
+
+
+class ArtResolver:
+  """Resuelve la carátula de cada página en un hilo para no bloquear el bucle de D-Bus."""
 
   def __init__(self):
-    super().__init__("org.mpris.MediaPlayer2")
+    self.memo = {}  # page_url -> (file:// o None, instante de caducidad)
+    self.tasks = {}  # page_url -> descarga en curso
+    self.icons = {}
+    self.icons_mtime = None
+
+  def site_icon(self, page_url):
+    """Icono de la webapp del sitio; relee los .desktop si cambió ~/.local/share/applications."""
+    try:
+      mtime = APPS_DIR.stat().st_mtime
+    except OSError:
+      mtime = None
+    if mtime != self.icons_mtime:
+      self.icons, self.icons_mtime = load_site_icons(), mtime
+    return site_icon(self.icons, page_url)
+
+  async def cover(self, page_url):
+    """Mejor carátula disponible: miniatura descargada o, mientras tanto, icono del sitio."""
+    art, expires = self.memo.get(page_url, (None, 0.0))
+    if expires <= time.monotonic() and page_url not in self.tasks:
+      self.tasks[page_url] = asyncio.get_running_loop().create_task(self._fetch(page_url, art))
+    task = self.tasks.get(page_url)
+    if art is None and task is not None:
+      await asyncio.wait({task}, timeout=FIRST_WAIT)
+      art = self.memo.get(page_url, (None, 0.0))[0]
+    return art or self.site_icon(page_url)
+
+  async def _fetch(self, page_url, previous):
+    """Descarga la miniatura y la memoriza; si falla, conserva la anterior y reintenta luego."""
+    try:
+      art, ttl = await asyncio.to_thread(fetch_art, page_url)
+    except Exception as exc:
+      print(f"mpris-art-proxy: sin miniatura para {page_url}: {exc}", file=sys.stderr)
+      art, ttl = None, RETRY_AFTER
+    self.memo[page_url] = (art or previous, time.monotonic() + ttl)
+    del self.tasks[page_url]
+
+
+# D-Bus interfaces
+
+class Root(ServiceInterface):
+  """Interfaz org.mpris.MediaPlayer2 con la identidad y el .desktop del navegador original."""
+
+  def __init__(self):
+    super().__init__(ROOT_IF)
+    self.source = None
+    self._identity = "Navegador"
+    self._desktop_entry = ""
+
+  async def follow(self, bus, name):
+    """Copia Identity y un DesktopEntry que exista en el host cuando cambia el reproductor."""
+    if name == self.source:
+      return
+    self.source = name
+    try:
+      identity = await call_get(bus, name, ROOT_IF, "Identity")
+    except Exception:
+      identity = self._identity
+    entry = await resolve_desktop_entry(bus, name)
+    changed = {}
+    if identity != self._identity:
+      self._identity = identity
+      changed["Identity"] = identity
+    if entry != self._desktop_entry:
+      self._desktop_entry = entry
+      changed["DesktopEntry"] = entry
+    if changed:
+      self.emit_properties_changed(changed)
 
   @dbus_property(access=PropertyAccess.READ)
   def Identity(self) -> "s":
-    return "Firefox"
+    return self._identity
+
+  @dbus_property(access=PropertyAccess.READ)
+  def DesktopEntry(self) -> "s":
+    return self._desktop_entry
 
   @dbus_property(access=PropertyAccess.READ)
   def CanQuit(self) -> "b":
@@ -65,7 +299,7 @@ class Root(ServiceInterface):
 
 
 class Player(ServiceInterface):
-  """Interfaz org.mpris.MediaPlayer2.Player con el estado del reproductor de Firefox."""
+  """Interfaz org.mpris.MediaPlayer2.Player con el estado del reproductor del navegador."""
 
   def __init__(self, bus):
     super().__init__(PLAYER_IF)
@@ -144,7 +378,7 @@ class Player(ServiceInterface):
     return True
 
   async def forward(self, member):
-    """Reenvía un control al reproductor original de Firefox."""
+    """Reenvía un control al reproductor original del navegador."""
     if not self.target:
       return
     await self.bus.call(
@@ -176,6 +410,8 @@ class Player(ServiceInterface):
     await self.forward("Previous")
 
 
+# D-Bus helpers
+
 async def call_get(bus, name, iface, prop):
   """Lee una propiedad MPRIS de otro bus name."""
   reply = await bus.call(
@@ -193,23 +429,42 @@ async def call_get(bus, name, iface, prop):
   return reply.body[0].value
 
 
-async def list_names(bus):
-  """Devuelve los bus names activos de la sesión."""
+async def dbus_call(bus, member, signature="", body=None):
+  """Llama a un método de org.freedesktop.DBus y devuelve el primer valor de la respuesta."""
   reply = await bus.call(
     Message(
       destination="org.freedesktop.DBus",
       path="/org/freedesktop/DBus",
       interface="org.freedesktop.DBus",
-      member="ListNames",
+      member=member,
+      signature=signature,
+      body=body or [],
     )
   )
+  if reply.message_type == MessageType.ERROR:
+    raise RuntimeError(reply.error_name)
   return reply.body[0]
 
 
+async def resolve_desktop_entry(bus, name):
+  """DesktopEntry del reproductor si existe en el host; si no, el de su app Flatpak; si no, ""."""
+  try:
+    entry = await call_get(bus, name, ROOT_IF, "DesktopEntry")
+  except Exception:
+    entry = ""
+  if desktop_exists(entry):
+    return entry
+  try:
+    app_id = flatpak_app_id(await dbus_call(bus, "GetConnectionUnixProcessID", "s", [name]))
+  except Exception:
+    app_id = None
+  return app_id if desktop_exists(app_id) else ""
+
+
 async def pick_source(bus):
-  """Elige la instancia de Firefox que está reproduciendo, o la primera disponible."""
+  """Elige la instancia de Firefox/Zen que está reproduciendo, o la primera disponible."""
   best = None
-  for name in await list_names(bus):
+  for name in await dbus_call(bus, "ListNames"):
     if not name.startswith(SOURCE_PREFIX):
       continue
     try:
@@ -221,49 +476,55 @@ async def pick_source(bus):
   return best
 
 
-def add_cover(meta):
-  """Completa mpris:artUrl con la miniatura de YouTube si el reproductor no la envía."""
-  art = meta.get("mpris:artUrl")
-  if art is not None and art.value:
-    return meta
-  url = meta.get("xesam:url")
-  match = YT_RE.search(str(url.value)) if url is not None else None
-  if match:
-    meta["mpris:artUrl"] = Variant("s", f"https://i.ytimg.com/vi/{match.group(1)}/hqdefault.jpg")
-  return meta
+# Main loop
 
-
-async def sync(bus, player):
-  """Copia el estado de Firefox al proxy."""
+async def sync(bus, root, player, resolver):
+  """Copia el estado del navegador al proxy y completa carátula e icono."""
   source = await pick_source(bus)
   if source is None:
     player.set_state(None, "Stopped", {}, 0)
     return
   name, status = source
+  await root.follow(bus, name)
   raw = await call_get(bus, name, PLAYER_IF, "Metadata")
   try:
     position = await call_get(bus, name, PLAYER_IF, "Position")
   except Exception:
     position = 0
-  meta = add_cover(dict(raw))
+  meta = dict(raw)
+  art = meta.get("mpris:artUrl")
+  url = meta.get("xesam:url")
+  if not (art is not None and art.value) and url is not None and url.value:
+    cover = await resolver.cover(str(url.value))
+    if cover:
+      meta["mpris:artUrl"] = Variant("s", cover)
   meta.setdefault("mpris:trackid", Variant("o", NO_TRACK))
   player.set_state(name, status, meta, position)
+
+
+async def sync_once(bus, root, player, resolver):
+  """Ejecuta sync() sin dejar que un error tumbe el bucle."""
+  try:
+    await sync(bus, root, player, resolver)
+  except Exception as exc:
+    print(f"mpris-art-proxy: {exc}", file=sys.stderr)
+    player.set_state(None, "Stopped", {}, 0)
 
 
 async def main():
   """Publica el proxy en el bus de sesión y sincroniza cada INTERVAL segundos."""
   bus = await MessageBus(bus_type=BusType.SESSION).connect()
+  root = Root()
   player = Player(bus)
-  bus.export(PATH, Root())
+  resolver = ArtResolver()
+  bus.export(PATH, root)
   bus.export(PATH, player)
+  # Estado completo antes de tomar el nombre: swaync lee DesktopEntry y carátula de una vez.
+  await sync_once(bus, root, player, resolver)
   await bus.request_name(OWN_NAME)
   while True:
-    try:
-      await sync(bus, player)
-    except Exception as exc:
-      print(f"mpris-art-proxy: {exc}", file=sys.stderr)
-      player.set_state(None, "Stopped", {}, 0)
     await asyncio.sleep(INTERVAL)
+    await sync_once(bus, root, player, resolver)
 
 
 if __name__ == "__main__":

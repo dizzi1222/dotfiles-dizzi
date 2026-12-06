@@ -1,5 +1,5 @@
 [Unit]
-Description=Proxy MPRIS con carátula para Firefox (miniatura de YouTube)
+Description=Proxy MPRIS con carátula e icono para Firefox/Zen (YouTube, Kick)
 PartOf=graphical-session.target
 After=graphical-session.target
 
