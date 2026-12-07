@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Widget de Termux: deja el clic en modo zurdo (útil tras reiniciar el teléfono).
+# Levanta ADB solo y arranca el vigilante; no hace falta abrir esta sesión.
+exec "$HOME/dotfiles-dizzi/home/termux/mouse-zurdo/mouse-zurdo.sh" on
