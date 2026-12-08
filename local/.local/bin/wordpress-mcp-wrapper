@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# wordpress-mcp-wrapper — Arranca mcp-wordpress con credenciales y flags de desarrollo local
+#
+# Credenciales en ~/.api-keys.sh:
+#   WP_SITE_URL        URL del sitio (por defecto el wp-env local del puerto 8888)
+#   WP_USERNAME        Usuario con Application Password
+#   WP_APP_PASSWORD    Application Password generada en el perfil del usuario
+#
+# Uso: configurado en ~/.config/opencode/opencode.json como servidor MCP "wordpress".
+set -euo pipefail
+
+set +u
+if [[ -f "$HOME/.api-keys.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$HOME/.api-keys.sh"
+fi
+set -u
+
+export WORDPRESS_SITE_URL="${WP_SITE_URL:-http://localhost:8888}"
+export WORDPRESS_USERNAME="${WP_USERNAME:-demo}"
+export WORDPRESS_APP_PASSWORD="${WP_APP_PASSWORD:-}"
+
+# El wp-env local sirve por HTTP y en localhost: mcp-wordpress los bloquea por defecto.
+export ALLOW_INSECURE_HTTP="${ALLOW_INSECURE_HTTP:-true}"
+export ALLOW_PRIVATE_URLS="${ALLOW_PRIVATE_URLS:-true}"
+
+exec /var/home/diego/.npm-global/bin/mcp-wordpress "$@"
