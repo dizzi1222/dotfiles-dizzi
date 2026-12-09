@@ -23,6 +23,12 @@
    },
    "favorites": [
       "clipboard:history",
+      "applications:scrcpy",
+      "applications:wine-discord-ipc-bridge-wine",
+      "applications:Discord",
+      "@fbosch/store.vicinae.nerdfont-search:nerdfonts-search",
+      "@aurelleb/store.vicinae.dashboard-icons:search-icons",
+      "applications:org.flameshot.Flameshot",
       "applications:Flac_Downloader_—_Descarga_música_en_FLAC_y_MP3_gratis_(LA_MEJOR)",
       "@knoopx/store.vicinae.nix:packages",
       "applications:display-setup",
@@ -48,9 +54,6 @@
                "enabled": false
             },
             "Shadow_PC": {
-               "enabled": false
-            },
-            "discord": {
                "enabled": false
             },
             "gaming--PokeMMO--1772229200.475779": {

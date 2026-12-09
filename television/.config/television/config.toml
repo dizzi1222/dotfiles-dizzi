@@ -4,7 +4,7 @@
 # ---------
 #  Linux:   `$HOME/.config/television/config.toml`
 #  macOS:   `$HOME/.config/television/config.toml`
-#  Windows: `%LocalAppData%\television\config.toml`
+#  Windows: `%LocalAppData%\television\config\config.toml`
 #
 # XDG dirs:
 # ---------
@@ -16,7 +16,7 @@
 # General settings
 # ----------------------------------------------------------------------------
 tick_rate = 50
-default_channel = "channels"
+default_channel = "files"
 # Shell settings
 # --------------
 # Default shell used for executing commands (source, preview, actions).
@@ -234,6 +234,7 @@ fallback_channel = "files"
 "git-diff" = ["git add", "git restore"]
 "git-branch" = [
   "git checkout",
+  "git switch",
   "git branch",
   "git merge",
   "git rebase",
