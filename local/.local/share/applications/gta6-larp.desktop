@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GTA VI (Larp-AMD-4.6.1 Vega 56)
+GenericName=Grand Theft Auto VI
+Comment=Grand Theft Auto VI (build de Xbox Series X) en Linux con Larp-AMD + Proton 11.0 + RADV optimizado para RX Vega 56 (GCN5)
+Exec=env "LARP_ROOT=/run/media/diego/Linux Hynix/Larp-AMD-4.6.1" /home/diego/.local/bin/gta6-larp
+Icon=/home/diego/.local/share/icons/gta6-xmem.png
+Terminal=true
+StartupNotify=false
+Categories=Game;
+Keywords=gta;gta6;gta vi;larp;amd;rockstar;vega;gcn5;proton;

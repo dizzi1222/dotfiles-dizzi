@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Lanzador GTA VI (Larp-AMD-4.6.1) para Radeon RX Vega 56 (GCN5) por eGPU.
+# Config efectiva: ~/.config/larp/larp-amd-vega.env (la exporta linux/common.sh).
+
+set -euo pipefail
+
+LARP_ROOT="${LARP_ROOT:-/run/media/diego/Linux Hynix/Larp-AMD-4.6.1}"
+GAME_DIR="${GAME_DIR:-/run/media/diego/Linux Hynix/GTA6.Xbox.v1.0.2.1-CYBERLEEK}"
+GAME_EXE="$GAME_DIR/game_scarlett_master.exe"
+LARP_CONFIG="${LARP_CONFIG:-$HOME/.config/larp/larp-amd-vega.env}"
+
+if [[ ! -d "$LARP_ROOT" ]]; then
+    echo "ERROR: No se encuentra Larp-AMD-4.6.1 en $LARP_ROOT" >&2
+    exit 1
+fi
+
+if [[ ! -f "$GAME_EXE" ]]; then
+    echo "ERROR: No se encuentra el ejecutable del juego en $GAME_EXE" >&2
+    exit 1
+fi
+
+if [[ ! -f "$LARP_CONFIG" ]]; then
+    echo "ERROR: Config no encontrada en $LARP_CONFIG" >&2
+    exit 1
+fi
+
+# Solo el ICD de RADV. Con varios ICDs (Intel UHD, GTX 1650, Vega, llvmpipe)
+# larp necesita que RADV sea el único.
+# NUNCA DXVK_FILTER_DEVICE_NAME / VKD3D_FILTER_DEVICE_NAME: si el nombre no
+# coincide exacto dejan CERO adaptadores, y larp aborta con access violation en
+# dxgi.dll (0xc0000005, exit -1073741819) antes de renderizar nada.
+export VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/radeon_icd.x86_64.json"
+export AMD_VULKAN_ICD=RADV
+export LARP_LINUX_CONFIG="$LARP_CONFIG"
+
+# La Vega 56 es imprescindible: sin ella DXGI no enumera adaptador y el proceso
+# muere con un crash opaco en dxgi.dll. Mejor decir qué pasa.
+if ! lspci -d 1002: 2>/dev/null | grep -qiE "vga|display|3d"; then
+    {
+        echo "ERROR: no hay GPU AMD en el bus PCI (eGPU Vega 56 no enumerada)."
+        echo "  larp no puede crear el dispositivo D3D12 sin ella."
+        echo
+        echo "  Comprobar:  boltctl list | grep -E 'name|status'"
+        echo "              lspci -d 1002:"
+        echo "              vulkaninfo --summary | grep -iE 'vega|1002'"
+        echo
+        echo "  Arreglo: encender/reconectar el enclosure Thunderbolt (o reboot)."
+    } >&2
+    exit 78
+fi
+
+cd "$LARP_ROOT/linux"
+
+# Verificar que existe larp.exe (precompilado en bin/)
+if [[ ! -f "$LARP_ROOT/bin/larp.exe" ]]; then
+    echo "WARNING: larp.exe no encontrado en bin/, intentando compilar..." >&2
+    ./build.sh --profile release
+fi
+
+echo "=== Lanzando Larp-AMD-4.6.1 en Vega 56 (GCN5) ==="
+echo "GAME_DIR=$GAME_DIR"
+echo "LARP_CONFIG=$LARP_CONFIG"
+echo ""
+
+# El código de salida REAL del juego se propaga (antes se perdía en el pipe).
+RAW_LOG="$(mktemp -t gta6-larp-XXXXXX.log)"
+set +e
+timeout 600 ./run.sh "$GAME_EXE" --console series-s --gpu amd 2>&1 \
+  | sed -E 's/\x1b\[[0-9;]*m//g' | tee "$RAW_LOG" | grep -vE 'ftrace|^\s*$'
+RC="${PIPESTATUS[0]}"
+set -e
+
+echo ""
+echo "=== gta6-larp: run.sh devolvió $RC; log completo en $RAW_LOG ==="
+exit "$RC"
