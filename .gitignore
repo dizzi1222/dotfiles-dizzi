@@ -188,6 +188,10 @@ ENV/
 env.bak/
 venv.bak/
 
+# Password del servicio local de OpenCode: lo genera cada máquina, no se versiona
+# (bazzite-install.sh ya lo excluye del stow con --ignore='service.json')
+opencode/.config/opencode/service.json
+
 # Logs
 *.log
 logs/

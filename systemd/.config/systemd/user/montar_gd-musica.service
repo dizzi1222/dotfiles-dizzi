@@ -1,9 +1,15 @@
 [Unit]
 Description=Montar Google Drive Música al iniciar sesión
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-ExecStart=/home/diego/montar_gd-musica.sh
+# El script hace `rclone mount --daemon`: monta y sale, así que oneshot es correcto.
+# Mantiene log persistente y endpoint rc (127.0.0.1:5572) para monitorear el VFS.
 Type=oneshot
+ExecStart=%h/montar_gd-musica.sh
+RemainAfterExit=yes
+TimeoutStartSec=90
 
 [Install]
 WantedBy=default.target
