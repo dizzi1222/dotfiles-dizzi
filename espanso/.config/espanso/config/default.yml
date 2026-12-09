@@ -41,9 +41,8 @@ toggle_key: OFF
 
 # --- Wayland: layout explícito (la autodetección falla fuera de X11)
 keyboard_layout:
-  layout: es
+  layout: us
   variant: ""
 
-debug: true
 
-backend: Inject
+backend: Clipboard

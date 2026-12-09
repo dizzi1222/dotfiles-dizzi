@@ -1,9 +1,16 @@
 [Unit]
 Description=Montar Google Drive al iniciar sesión
+# El montaje necesita red real: sin esto rclone arranca antes del DNS y da 401.
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-ExecStart=/home/diego/montar_gdrive.sh
+# El script hace `rclone mount --daemon`: monta y sale, así que oneshot es correcto.
+# Mantiene log persistente y endpoint rc (127.0.0.1:5570) para monitorear el VFS.
 Type=oneshot
+ExecStart=%h/montar_gdrive.sh
+RemainAfterExit=yes
+TimeoutStartSec=90
 
 [Install]
 WantedBy=default.target
