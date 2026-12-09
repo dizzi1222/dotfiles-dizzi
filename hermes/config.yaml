@@ -9,8 +9,10 @@ attachments:
 plugins:
   clone_timeout_seconds: 300
   enabled:
-    - agent-importers
     - advanced-delegation
+    - agent-importers
+    - opendockit
+    - sheets
   disabled: []
   entries:
     claude-subscription-directsdk-experimental:
@@ -233,7 +235,7 @@ delegation:
           description: Opciones y criterios
         - name: contenido
           description: Comunicación y claridad
-  backend: profile_routes
+  backend: default
 display:
   compact: false
   cleanup_progress: false
@@ -404,8 +406,11 @@ tts:
   provider: agent-tts
 command_allowlist:
   - git force push (rewrites remote history)
+  - git reset --hard (destroys uncommitted changes)
+  - recursive delete
   - script execution via -e/-c flag
   - script execution via heredoc
   - shell command via -c/-lc flag
+  - stop/restart system service
 wake_word:
   enabled: false
