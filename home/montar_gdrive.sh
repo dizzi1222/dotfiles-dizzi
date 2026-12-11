@@ -9,19 +9,11 @@ log_file="$log_dir/gdrive-mount.log"
 rc_addr="127.0.0.1:5570"
 mkdir -p "$mountpoint" "$log_dir"
 
-if mountpoint -q "$mountpoint"; then
-  # Un montaje obsoleto (token caducado) existe pero da E/S al leer: hay que
-  # desmontarlo antes de volver a montar.
-  if ls "$mountpoint" > /dev/null 2>&1; then
-    echo "Google Drive ya está montado en $mountpoint"
-    exit 0
-  fi
-  echo "Montaje obsoleto en $mountpoint (E/S): desmontando..." >&2
-  fusermount -uz "$mountpoint" 2>/dev/null || true
-fi
+# Desmontar previo (evita montajes obsoletos con token caducado que dan E/S)
+fusermount -u "$mountpoint" 2>/dev/null || true
 
-# Un 401 de OAuth ocurría dentro del proceso en background y el script decía
-# que había montado Drive aunque el proceso terminara inmediatamente.
+# Validar OAuth antes de montar: un 401 en background parece éxito pero deja
+# el directorio vacío sin explicación.
 if ! rclone lsd gdrive: --max-depth 1 > /dev/null 2> "$log_file"; then
   echo "No se pudo autenticar gdrive:. Diagnóstico: $log_file" >&2
   if grep -qE 'Error 401|Invalid Credentials|invalid_grant' "$log_file"; then
