@@ -28,6 +28,7 @@ fi
 if ! rclone mount gd-musica:/ "$mountpoint" \
   --vfs-cache-mode full \
   --vfs-cache-max-size 2G --vfs-cache-max-age 24h \
+  --links \
   --stats 30s \
   --rc --rc-addr "$rc_addr" \
   --log-file "$log_file" --log-level INFO \
