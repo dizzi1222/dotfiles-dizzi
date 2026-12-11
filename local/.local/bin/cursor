@@ -1,9 +1,32 @@
-#!/usr/bin/env bash
-# Launcher for the writable Cursor runtime (~/.cursor/runtime), set up by
-# home-manager activation `cursorWritable`. The Nix store copy is read-only,
-# which breaks custom-ui-style's runtime patching of resources/app/out.
-RUNTIME="$HOME/.cursor/runtime"
-if [ -x "$RUNTIME/bin/cursor" ]; then
-  exec "$RUNTIME/bin/cursor" "$@"
+#!/bin/sh
+set -eu
+
+# Find cursor executable in PATH, excluding the current shim
+find_cursor() {
+  old_IFS="$IFS"
+  IFS=:
+  for dir in $PATH; do
+    [ -n "$dir" ] || continue
+    cursor_path="${dir%/}/cursor"
+    if [ -x "$cursor_path" ] && ! [ "$cursor_path" -ef "$HOME/.local/bin/cursor" ] && ! [ "$cursor_path" -ef "$0" ]; then
+      IFS="$old_IFS"
+      echo "$cursor_path"
+      return 0
+    fi
+  done
+  IFS="$old_IFS"
+  return 1
+}
+
+OTHER_CURSOR=$(find_cursor || true)
+
+if [ -n "${OTHER_CURSOR:-}" ]; then
+  exec "$OTHER_CURSOR" "$@"
+else
+  if [ "${1:-}" != "agent" ]; then
+    echo "Error: No Cursor IDE installation found. Use 'cursor agent' or 'agent' to run the agent." 1>&2
+    echo "Or, install Cursor at https://cursor.com/download" 1>&2
+    exit 1
+  fi
+  exec "$HOME/.local/bin/agent" "$@"
 fi
-exec cursor "$@"

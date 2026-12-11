@@ -1,7 +1,7 @@
 {
   "agentMode": "accept-edits",
   "allowNonWorkspaceAccess": true,
-  "model": "Claude Opus 4.6 (Thinking)",
+  "model": "Gemini 4 Hydrogen (XHigh)",
   "permissions": {
     "allow": [
       "command(*)"

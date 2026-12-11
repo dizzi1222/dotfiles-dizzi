@@ -9,7 +9,7 @@ attachments:
 plugins:
   clone_timeout_seconds: 300
   enabled:
-    - agent-importers
+  - agent-importers
   disabled: []
 model:
   default: nvidia/nemotron-3-ultra-550b-a55b:free
@@ -61,7 +61,7 @@ compression:
   max_attempts: 3
   codex_app_server_auto: native
   codex_responses_native: false
-  codex_responses_compact_threshold:
+  codex_responses_compact_threshold: null
   protect_first_n: 3
   idle_compact_after_seconds: 0
   hygiene_max_turn_hold_seconds: 10
@@ -77,7 +77,7 @@ memory:
   memory_char_limit: 2200
   user_char_limit: 1375
   nudge_interval: 10
-max_concurrent_sessions:
+max_concurrent_sessions: null
 group_sessions_per_user: true
 hosted_rooms:
   discussion:
@@ -97,15 +97,15 @@ agent:
   daybreak: false
   personalities: {}
   disabled_toolsets:
-    - terminal
-    - browser
-    - code_execution
-    - computer_use
-    - delegation
-    - image_gen
-    - video
-    - video_gen
-    - kanban
+  - terminal
+  - browser
+  - code_execution
+  - computer_use
+  - delegation
+  - image_gen
+  - video
+  - video_gen
+  - kanban
 gateway:
   unmanaged_idle_exit_seconds: 600
   signal_interrupt_grace_timeout: 1
@@ -153,56 +153,56 @@ gateway:
     history_tool_output_max_chars: 0
 platform_toolsets:
   cli:
-    - a2a
-    - browser
-    - clarify
-    - code_execution
-    - computer_use
-    - connections
-    - context_engine
-    - cronjob
-    - delegation
-    - file
-    - image_gen
-    - memory
-    - session_search
-    - skills
-    - terminal
-    - todo
-    - tts
-    - video
-    - video_gen
-    - vision
-    - web
-    - x_search
+  - a2a
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - connections
+  - context_engine
+  - cronjob
+  - delegation
+  - file
+  - image_gen
+  - memory
+  - session_search
+  - skills
+  - terminal
+  - todo
+  - tts
+  - video
+  - video_gen
+  - vision
+  - web
+  - x_search
   telegram:
-    - browser
-    - clarify
-    - code_execution
-    - computer_use
-    - connections
-    - cronjob
-    - delegation
-    - file
-    - image_gen
-    - memory
-    - session_search
-    - skills
-    - terminal
-    - todo
-    - tts
-    - vision
-    - web
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - connections
+  - cronjob
+  - delegation
+  - file
+  - image_gen
+  - memory
+  - session_search
+  - skills
+  - terminal
+  - todo
+  - tts
+  - vision
+  - web
   discord:
-    - hermes-discord
+  - hermes-discord
   whatsapp:
-    - hermes-whatsapp
+  - hermes-whatsapp
   slack:
-    - hermes-slack
+  - hermes-slack
   signal:
-    - hermes-signal
+  - hermes-signal
   qqbot:
-    - hermes-qqbot
+  - hermes-qqbot
 stt:
   enabled: true
   local:
@@ -258,9 +258,13 @@ mcp_servers:
     enabled: true
   webshare:
     command: /var/home/diego/.local/bin/webshare-proxy-wrapper
-    args: ["--show-url", "--country", "us", "--rotate"]
+    args:
+    - --show-url
+    - --country
+    - us
+    - --rotate
     env:
-      PATH: "/var/home/diego/.local/bin:/home/linuxbrew/.linuxbrew/bin:/var/home/diego/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
+      PATH: /var/home/diego/.local/bin:/home/linuxbrew/.linuxbrew/bin:/var/home/diego/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
     enabled: true
   node_repl:
     command: /var/home/diego/.local/opt/chatgpt/resources/cua_node/bin/node_repl
@@ -272,8 +276,11 @@ mcp_servers:
       CODEX_HOME: /var/home/diego/.codex
       BROWSER_USE_AVAILABLE_BACKENDS: chrome,iab,mcpapps
       BROWSER_USE_TINYSKY_ENABLED: '1'
-      NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER: Control the in-app browser in conjunction with the Browser Plugin.
-      NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME: Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative.
+      NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER: Control the in-app browser in conjunction
+        with the Browser Plugin.
+      NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME: Control the Chrome browser in conjunction
+        with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives
+        (such as Computer Use) unless the user explicitly mentions an alternative.
       BROWSER_USE_CODEX_APP_BUILD_FLAVOR: prod
       BROWSER_USE_CODEX_APP_VERSION: 26.1029.61003
       NODE_REPL_TRUSTED_SERVICES: '{"browser":"/var/home/diego/.codex/plugins/cache/openai-bundled/browser/26.1029.61003/scripts/browser-service.mjs"}'
@@ -291,71 +298,85 @@ image_gen:
   model: gpt-image-2-high
 known_plugin_toolsets:
   cli:
-    - a2a
+  - a2a
   telegram:
-    - a2a
+  - a2a
 known_builtin_toolsets:
   cli:
-    - browser
-    - clarify
-    - code_execution
-    - computer_use
-    - connections
-    - context_engine
-    - cronjob
-    - delegation
-    - discord
-    - discord_admin
-    - file
-    - image_gen
-    - kanban
-    - memory
-    - session_search
-    - skills
-    - stt
-    - terminal
-    - todo
-    - tts
-    - video
-    - video_gen
-    - vision
-    - web
-    - x_search
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - connections
+  - context_engine
+  - cronjob
+  - delegation
+  - discord
+  - discord_admin
+  - file
+  - image_gen
+  - kanban
+  - memory
+  - session_search
+  - skills
+  - stt
+  - terminal
+  - todo
+  - tts
+  - video
+  - video_gen
+  - vision
+  - web
+  - x_search
   telegram:
-    - browser
-    - clarify
-    - code_execution
-    - computer_use
-    - connections
-    - context_engine
-    - cronjob
-    - delegation
-    - discord
-    - discord_admin
-    - file
-    - image_gen
-    - kanban
-    - memory
-    - session_search
-    - skills
-    - stt
-    - terminal
-    - todo
-    - tts
-    - video
-    - video_gen
-    - vision
-    - web
-    - x_search
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - connections
+  - context_engine
+  - cronjob
+  - delegation
+  - discord
+  - discord_admin
+  - file
+  - image_gen
+  - kanban
+  - memory
+  - session_search
+  - skills
+  - stt
+  - terminal
+  - todo
+  - tts
+  - video
+  - video_gen
+  - vision
+  - web
+  - x_search
 _left_core_installed:
-  - agent-importers
+- agent-importers
 fallback_providers:
-  - provider: opencode-go
-    model: gemini-4-argon
-  - provider: openai-codex
-    model: gpt-6-luna
-    base_url: https://chatgpt.com/backend-api/codex
-  - provider: opencode-free-acp
-    model: opencode/deepseek-v4.1-flash-free
-  - provider: opencode-go
-    model: gpt-6-luna
+- provider: opencode-go
+  model: gemini-4-argon
+- provider: antigravity-subscription-directsdk
+  model: gemini-4-hydrogen
+- provider: openai-codex
+  model: gpt-6-luna
+  base_url: https://chatgpt.com/backend-api/codex
+- provider: opencode-free-acp
+  model: opencode/deepseek-v4.1-flash-free
+- provider: opencode-go
+  model: gpt-6-luna
+- provider: opencode-zen
+  model: nemotron-3.5-lightning-free
+- provider: opencode-free-acp
+  model: opencode/nemotron-3.5-lightning-free
+- provider: opencode-zen
+  model: nemotron-3.5-super-vl-free
+- provider: opencode-free-acp
+  model: opencode/nemotron-3.5-super-vl-free
+- provider: openrouter
+  model: nvidia/nemotron-3-ultra-550b-a55b:free
+  base_url: https://openrouter.ai/api/v1
+  api_mode: chat_completions

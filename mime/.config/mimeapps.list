@@ -238,3 +238,5 @@ x-scheme-handler/discord-1570203948462247956=discord-1570203948462247956.desktop
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/grokbot=grok-bot.desktop
 x-scheme-handler/sand=grok-bot.desktop
+x-scheme-handler/steam=steam.desktop
+x-scheme-handler/steamlink=steam.desktop
