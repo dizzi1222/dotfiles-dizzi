@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Lanza Wuthering Waves saltándose Steam.
+#
+# Por qué existe:
+#   1) Steam tiene un update pendiente del appid 3513350 (50 GB) y el disco no
+#      tiene espacio, así que aborta el lanzamiento con "Not enough disk space"
+#      (state 0x224) y mata el proceso.
+#   2) Wine en este equipo abre las ventanas de juego en x≈1920 (borde del
+#      monitor HDMI), que wmctrl reporta al doble. Se recolocan solas.
+#
+# Uso:
+#   wuwa            cliente del juego (recomendado para jugar)
+#   wuwa --launcher launcher de Kuro en un Wine Desktop (parches / ajustes)
+#
+# Fallback: si el cliente se cierra en menos de 60 s (caso típico: el servidor
+# exige una versión nueva y el cliente se cierra al validar), se abre el
+# launcher automáticamente para que actualice.
+set -euo pipefail
+
+GAME="/run/media/diego/Linux Hynix/SteamLibrary/steamapps/common/Wuthering Waves"
+GAME_EXE_DIR="$GAME/Wuthering Waves Game"
+PROTON="$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-17-x86_64/proton"
+COMPAT="$HOME/.local/share/Steam/steamapps/compatdata/3513350"
+LOG_DIR="$HOME/.cache/wuthering-waves"
+LOG="$LOG_DIR/launch.log"
+
+# Un cierre por debajo de este umbral se considera "falló antes de jugar".
+# Una sesión real dura minutos; el cierre por versión desactualizada ocurre en
+# los primeros segundos, no en el minuto uno.
+FAST_EXIT_SECONDS=60
+
+#//Helpers
+
+# Escribe una línea con marca de tiempo en el log del lanzador.
+log() {
+  mkdir -p "$LOG_DIR"
+  printf '[%s] %s\n' "$(date '+%F %T')" "$*" >>"$LOG"
+}
+
+# Ancho total del escritorio en píxeles (suma de monitores activos).
+desktop_width() {
+  local w
+  w=$(xrandr --listactivemonitors 2>/dev/null |
+    awk 'NR>1 { split($3, a, "+"); w = substr(a[1], 1, index(a[1], "/") - 1); if (a[2] + w > m) m = a[2] + w } END { print (m ? m : 3840) }')
+  echo "${w:-3840}"
+}
+
+# Mueve al área visible cualquier ventana de Wine que haya quedado fuera.
+reposition_windows() {
+  local total id desk x y w h host title
+  total=$(desktop_width)
+  while read -r id desk x y w h host title; do
+    case "$title" in
+      *Wuthering* | *Client* | *"Wine Desktop"*) ;;
+      *) continue ;;
+    esac
+    if [ "$((x + w))" -gt "$total" ] || [ "$x" -ge "$total" ]; then
+      wmctrl -i -r "$id" -e "0,$((total - w)),0,$w,$h" 2>/dev/null || true
+    fi
+  done < <(wmctrl -lG 2>/dev/null)
+}
+
+# Vigila un proceso y recoloca sus ventanas mientras viva.
+watch_windows() {
+  local pid=$1
+  while kill -0 "$pid" 2>/dev/null; do
+    reposition_windows
+    sleep 2
+  done
+}
+
+#//Launchers
+
+# Abre el launcher de Kuro dentro de un Wine Desktop: fuera de él crea su propia
+# ventana en x≈1920 y no se puede recolocar. Requiere cerrar la ventana para
+# que el script termine.
+launch_launcher() {
+  log "abriendo launcher de Kuro (Wine Desktop 1920x1080)"
+  cd "$GAME"
+  "$PROTON" run "explorer.exe" "/desktop=wuwa,1920x1080" "launcher.exe" &
+  local l_pid=$!
+  watch_windows "$l_pid"
+  wait "$l_pid" 2>/dev/null || true
+  log "launcher cerrado"
+}
+
+# Lanza el cliente del juego y devuelve cuántos segundos estuvo abierto.
+# El código de salida no se usa: Wine devuelve valores raros incluso en cierres
+# normales, así que el criterio es el tiempo.
+launch_client() {
+  cd "$GAME_EXE_DIR"
+  local start=$SECONDS
+  log "lanzando cliente directo con GE-Proton11-17"
+  "$PROTON" run "Wuthering Waves.exe" -krqlv=uhd -krpkg=min &
+  local c_pid=$!
+  watch_windows "$c_pid"
+  wait "$c_pid" 2>/dev/null || true
+  local elapsed=$((SECONDS - start))
+  log "cliente cerrado tras ${elapsed}s"
+  echo "$elapsed"
+}
+
+#//Main
+
+if [ ! -d "$GAME_EXE_DIR" ]; then
+  echo "wuwa: no encuentro el juego (¿disco 'Linux Hynix' sin montar?)" >&2
+  echo "  esperado: $GAME_EXE_DIR" >&2
+  exit 1
+fi
+
+if [ ! -x "$PROTON" ]; then
+  echo "wuwa: falta GE-Proton11-17-x86_64 en compatibilitytools.d" >&2
+  echo "  esperado: $PROTON" >&2
+  exit 1
+fi
+
+# GE-Proton necesita estas rutas; sin ellas crea un prefix nuevo y el
+# anti-cheat (ACE) vuelve a fallar con KeAcquireGuardedMutex.
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.local/share/Steam"
+export STEAM_COMPAT_DATA_PATH="$COMPAT"
+export STEAM_COMPAT_APP_ID=3513350
+
+case "${1:-}" in
+  --launcher | -l) launch_launcher ;;
+  -h | --help)
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    elapsed=$(launch_client)
+    if [ "$elapsed" -lt "$FAST_EXIT_SECONDS" ]; then
+      log "cierre rápido (${elapsed}s < ${FAST_EXIT_SECONDS}s): se asume versión desactualizada"
+      echo "wuwa: el cliente cerró en ${elapsed}s (posible actualización obligatoria)." >&2
+      echo "wuwa: abriendo el launcher para actualizar..." >&2
+      launch_launcher
+    fi
+    ;;
+esac
