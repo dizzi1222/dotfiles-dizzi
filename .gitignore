@@ -73,7 +73,9 @@ home/.gemini/antigravity-*/
 home/.gemini/antigravity-cli/*
 !home/.gemini/antigravity-cli/settings.json
 !home/.gemini/antigravity-cli/keybindings.json
-home/.gemini/config/
+!home/.gemini/config/
+home/.gemini/config/*
+!home/.gemini/config/mcp_config.json
 home/.gemini/history/
 home/.gemini/google_accounts.json
 home/.gemini/projects.json

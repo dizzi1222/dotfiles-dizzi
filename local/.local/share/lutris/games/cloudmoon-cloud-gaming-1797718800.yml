@@ -1,0 +1,4 @@
+game:
+  args: --new-window --kiosk https://web.cloudmoonapp.com/es/
+  exe: /home/diego/.local/bin/zen-app
+  working_dir: /home/diego
