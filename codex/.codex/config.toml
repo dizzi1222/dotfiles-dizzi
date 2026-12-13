@@ -26,3 +26,71 @@ enabled = true
 [mcp_servers.shopify]
 command = "/data/data/com.termux/files/home/.local/bin/shopify-mcp"
 enabled = true
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp"
+
+[mcp_servers.render]
+command = "bash"
+args = ["-c", "source ~/.api-keys.sh >/dev/null 2>&1; exec npx -y mcp-remote https://mcp.render.com/mcp --header \"Authorization: Bearer ${RENDER_API_KEY}\""]
+
+[mcp_servers.vercel]
+url = "https://mcp.vercel.com"
+
+[mcp_servers.composio-connect]
+url = "https://connect.composio.dev/mcp"
+env_http_headers = { "x-api-key" = "COMPOSIO_API_KEY" }
+
+[mcp_servers.engram]
+command = "/data/data/com.termux/files/home/.local/bin/engram"
+args = ["mcp", "--tools=agent"]
+
+[mcp_servers.figma]
+command = "bash"
+args = ["-c", "source ~/.api-keys.sh && exec /data/data/com.termux/files/home/.npm-global/bin/figma-developer-mcp --stdio"]
+cwd = "/data/data/com.termux/files/home/workspace"
+
+[mcp_servers.swissdevjobs]
+command = "swissdevjobs-mcp"
+args = []
+env = { SDJ_NAME = "Diego Samuel Hardi Santana", SDJ_EMAIL = "diegosamuel042@gmail.com", SDJ_CV = "/data/data/com.termux/files/home/storage/shared/cv.pdf" }
+
+[mcp_servers.notion]
+url = "https://mcp.notion.com/mcp"
+
+[mcp_servers.canva]
+url = "https://mcp.canva.com/mcp"
+
+[mcp_servers.cloudflare]
+url = "https://mcp.cloudflare.com/mcp"
+
+[mcp_servers.atlassian]
+url = "https://mcp.atlassian.com/v1/mcp"
+
+[mcp_servers.webshare]
+url = "https://mcp.webshare.io/"
+
+[mcp_servers.todoist]
+url = "https://ai.todoist.net/mcp"
+bearer_token_env_var = "TODOIST_TOKEN"
+
+[mcp_servers.gitlab]
+url = "https://gitlab.com/api/v4/mcp"
+bearer_token_env_var = "GITLAB_TOKEN"
+
+[mcp_servers.postman]
+url = "https://mcp.postman.com/minimal"
+bearer_token_env_var = "POSTMAN_API_KEY"
+
+[mcp_servers.prisma-postgres]
+url = "https://mcp.prisma.io/mcp"
+bearer_token_env_var = "PRISMA_TOKEN"
+
+[mcp_servers.rentahuman]
+url = "https://rentahuman.ai/api/mcp"
+env_http_headers = { "x-api-key" = "RENTAHUMAN_API_KEY" }
+
+[mcp_servers.microsoft-learn]
+url = "https://learn.microsoft.com/api/mcp"
+
+[mcp_servers.twilio-docs]
+url = "https://mcp.twilio.com/docs"
