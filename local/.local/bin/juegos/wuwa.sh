@@ -120,6 +120,14 @@ export STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.local/share/Steam"
 export STEAM_COMPAT_DATA_PATH="$COMPAT"
 export STEAM_COMPAT_APP_ID=3513350
 
+# GPU elegida con system-control (~/scripts/gpu-default.sh).
+GPU_CONF="$HOME/.config/environment.d/50-gpu-default.conf"
+if [ -f "$GPU_CONF" ]; then
+  set -a
+  . "$GPU_CONF"
+  set +a
+fi
+
 case "${1:-}" in
   --launcher | -l) launch_launcher ;;
   -h | --help)
