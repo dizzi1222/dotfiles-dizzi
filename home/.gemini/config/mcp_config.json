@@ -1,0 +1,135 @@
+{
+  "mcpServers": {
+    "atlassian": {
+      "serverUrl": "https://mcp.atlassian.com/v1/mcp"
+    },
+    "canva": {
+      "serverUrl": "https://mcp.canva.com/mcp"
+    },
+    "cloudflare": {
+      "serverUrl": "https://mcp.cloudflare.com/mcp"
+    },
+    "composio-connect": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://connect.composio.dev/mcp --header \"x-api-key: ${COMPOSIO_API_KEY}\""
+      ],
+      "command": "bash"
+    },
+    "engram": {
+      "args": [
+        "mcp",
+        "--tools=agent"
+      ],
+      "command": "/var/home/diego/.local/bin/engram"
+    },
+    "figma": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u0026\u0026 exec /var/home/diego/.npm-global/bin/figma-developer-mcp --stdio"
+      ],
+      "command": "bash",
+      "cwd": "/var/home/diego/workspace"
+    },
+    "gitlab": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://gitlab.com/api/v4/mcp --header \"Authorization: Bearer ${GITLAB_TOKEN}\""
+      ],
+      "command": "bash"
+    },
+    "microsoft-learn": {
+      "serverUrl": "https://learn.microsoft.com/api/mcp"
+    },
+    "n8n": {
+      "command": "/var/home/diego/.local/bin/n8n-mcp-wrapper"
+    },
+    "notion": {
+      "serverUrl": "https://mcp.notion.com/mcp"
+    },
+    "postman": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://mcp.postman.com/minimal --header \"Authorization: Bearer ${POSTMAN_API_KEY}\""
+      ],
+      "command": "bash"
+    },
+    "prisma-postgres": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://mcp.prisma.io/mcp --header \"Authorization: Bearer ${PRISMA_TOKEN}\""
+      ],
+      "command": "bash"
+    },
+    "render": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://mcp.render.com/mcp --header \"Authorization: Bearer ${RENDER_API_KEY}\""
+      ],
+      "command": "bash"
+    },
+    "rentahuman": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://rentahuman.ai/api/mcp --header \"x-api-key: ${RENTAHUMAN_API_KEY}\""
+      ],
+      "command": "bash"
+    },
+    "shopify": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec /var/home/diego/.local/bin/shopify-mcp"
+      ],
+      "command": "bash",
+      "env": {
+        "SHOPIFY_SHOP": "hermesabogados.myshopify.com"
+      }
+    },
+    "supabase": {
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.supabase.com/mcp"
+      ],
+      "command": "npx"
+    },
+    "swissdevjobs": {
+      "command": "swissdevjobs-mcp",
+      "env": {
+        "SDJ_CV": "/var/home/diego/mi_gdrive/Mi unidad/[Clase]/- Curriculum copium [+Certificados]/cv.pdf",
+        "SDJ_EMAIL": "diegosamuel042@gmail.com",
+        "SDJ_NAME": "Diego Samuel Hardi Santana"
+      }
+    },
+    "todoist": {
+      "args": [
+        "-c",
+        "source ~/.api-keys.sh \u003e/dev/null 2\u003e\u00261; exec npx -y mcp-remote https://ai.todoist.net/mcp --header \"Authorization: Bearer ${TODOIST_TOKEN}\""
+      ],
+      "command": "bash"
+    },
+    "twilio-docs": {
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.twilio.com/docs"
+      ],
+      "command": "npx"
+    },
+    "vercel": {
+      "disabled": false,
+      "serverUrl": "https://mcp.vercel.com"
+    },
+    "webshare": {
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.webshare.io/"
+      ],
+      "command": "npx"
+    },
+    "wordpress": {
+      "command": "/var/home/diego/.local/bin/wordpress-mcp-wrapper"
+    }
+  }
+}

@@ -701,6 +701,11 @@ case "$ICON" in
   kitty --hold -e bash -c '"$HOME/dotfiles-dizzi/home/Antigravity Setup/install extensions/install-vscode-extensions.sh"'
   ;;
 
+"󰢮")
+  # GPU Vulkan por defecto: Vega 56 (eGPU), GTX 1650 o automática
+  bash ~/scripts/gpu-default.sh
+  ;;
+
 *)
   exit 1
   ;;

@@ -77,7 +77,9 @@
       "cloudflare": { "type": "remote", "url": "https://mcp.cloudflare.com/mcp", "disabled": false },
       "atlassian": { "type": "remote", "url": "https://mcp.atlassian.com/v1/mcp", "disabled": false },
       "vercel": { "type": "remote", "url": "https://mcp.vercel.com", "disabled": false },
-      "webshare": { "type": "remote", "url": "https://mcp.webshare.io/", "disabled": true },
+      "render": { "type": "remote", "url": "https://mcp.render.com/mcp", "headers": { "Authorization": "Bearer {env:RENDER_API_KEY}" }, "oauth": false, "disabled": false },
+      "supabase": { "type": "remote", "url": "https://mcp.supabase.com/mcp", "disabled": false },
+      "webshare": { "type": "remote", "url": "https://mcp.webshare.io/", "disabled": false },
       "todoist": {
         "type": "remote",
         "url": "https://ai.todoist.net/mcp",

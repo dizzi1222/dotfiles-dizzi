@@ -7,30 +7,46 @@ model = "gpt-6-luna"
 model_reasoning_effort = "max"
 service_tier = "priority"
 plan_mode_reasoning_effort = "max"
+
 [mcp_servers.node_repl]
-args = []
 command = "/var/home/diego/.local/opt/chatgpt/resources/cua_node/bin/node_repl"
 env_vars = ["BROWSER_USE_ACCESS_EXECUTOR_ID", "BROWSER_USE_ACCESS_PIPE_PATH", "BROWSER_USE_ACCESS_VERIFYING_IDENTITY"]
-startup_timeout_sec = 120
+startup_timeout_sec = 120.0
 
 [mcp_servers.node_repl.env]
+BROWSER_USE_AVAILABLE_BACKENDS = "chrome,iab,mcpapps"
+BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
+BROWSER_USE_CODEX_APP_VERSION = "26.1029.61003"
+BROWSER_USE_TINYSKY_ENABLED = "1"
+CODEX_CLI_PATH = "/var/home/diego/.local/opt/chatgpt/resources/codex"
+CODEX_HOME = "/var/home/diego/.codex"
+NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = "Control the in-app browser in conjunction with the Browser Plugin."
+NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = "Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative."
 NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS = "1000"
 NODE_REPL_NODE_MODULE_DIRS = "/var/home/diego/.local/opt/chatgpt/resources/cua_node/lib/node_modules"
 NODE_REPL_NODE_PATH = "/var/home/diego/.local/opt/chatgpt/resources/cua_node/bin/node"
 NODE_REPL_TRUSTED_CODE_PATHS = "/var/home/diego/.codex:/var/home/diego/.local/opt/chatgpt/resources/cua_node/lib/node_modules"
-CODEX_HOME = "/var/home/diego/.codex"
-BROWSER_USE_AVAILABLE_BACKENDS = "chrome,iab,mcpapps"
-BROWSER_USE_TINYSKY_ENABLED = "1"
-NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = "Control the in-app browser in conjunction with the Browser Plugin."
-NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = "Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative."
-BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
-BROWSER_USE_CODEX_APP_VERSION = "26.1029.61003"
 NODE_REPL_TRUSTED_SERVICES = '{"browser":"/var/home/diego/.codex/plugins/cache/openai-bundled/browser/26.1029.61003/scripts/browser-service.mjs"}'
-CODEX_CLI_PATH = "/var/home/diego/.local/opt/chatgpt/resources/codex"
 
 [mcp_servers.cua_repl]
 command = "/var/home/diego/.local/opt/chatgpt/ChatGPT"
 enabled = false
+
+[mcp_servers.n8n]
+command = "/var/home/diego/.local/bin/n8n-mcp-wrapper"
+
+[mcp_servers.shopify]
+command = "/var/home/diego/.local/bin/shopify-mcp"
+
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp"
+
+[mcp_servers.render]
+command = "bash"
+args = ["-c", "source ~/.api-keys.sh >/dev/null 2>&1; exec npx -y mcp-remote https://mcp.render.com/mcp --header \"Authorization: Bearer ${RENDER_API_KEY}\""]
+
+[mcp_servers.vercel]
+url = "https://mcp.vercel.com"
 
 [marketplaces.codex-presence]
 source_type = "local"
@@ -85,11 +101,65 @@ trusted_content_hash = "sha256:63014b9f7cca45320f0f0c486096ea1067bf4edbd0d3e8c65
 trusted_hash = "sha256:9c0f7cc3590c68777cd562ce651ff1877f589a75db255c811b1497a1303dfd0d"
 trusted_content_hash = "sha256:63014b9f7cca45320f0f0c486096ea1067bf4edbd0d3e8c65f20557494693c3e"
 
+[mcp_servers.composio-connect]
+url = "https://connect.composio.dev/mcp"
+env_http_headers = { "x-api-key" = "COMPOSIO_API_KEY" }
 
-[mcp_servers.n8n]
-command = "/var/home/diego/.local/bin/n8n-mcp-wrapper"
-enabled = true
+[mcp_servers.engram]
+command = "/var/home/diego/.local/bin/engram"
+args = ["mcp", "--tools=agent"]
 
-[mcp_servers.shopify]
-command = "/var/home/diego/.local/bin/shopify-mcp"
-enabled = true
+[mcp_servers.figma]
+command = "bash"
+args = ["-c", "source ~/.api-keys.sh && exec /var/home/diego/.npm-global/bin/figma-developer-mcp --stdio"]
+cwd = "/var/home/diego/workspace"
+
+[mcp_servers.swissdevjobs]
+command = "swissdevjobs-mcp"
+args = []
+env = { SDJ_NAME = "Diego Samuel Hardi Santana", SDJ_EMAIL = "diegosamuel042@gmail.com", SDJ_CV = "/var/home/diego/mi_gdrive/Mi unidad/[Clase]/- Curriculum copium [+Certificados]/cv.pdf" }
+
+[mcp_servers.notion]
+url = "https://mcp.notion.com/mcp"
+
+[mcp_servers.canva]
+url = "https://mcp.canva.com/mcp"
+
+[mcp_servers.cloudflare]
+url = "https://mcp.cloudflare.com/mcp"
+
+[mcp_servers.atlassian]
+url = "https://mcp.atlassian.com/v1/mcp"
+
+[mcp_servers.webshare]
+url = "https://mcp.webshare.io/"
+
+[mcp_servers.todoist]
+url = "https://ai.todoist.net/mcp"
+bearer_token_env_var = "TODOIST_TOKEN"
+
+[mcp_servers.gitlab]
+url = "https://gitlab.com/api/v4/mcp"
+bearer_token_env_var = "GITLAB_TOKEN"
+
+[mcp_servers.postman]
+url = "https://mcp.postman.com/minimal"
+bearer_token_env_var = "POSTMAN_API_KEY"
+
+[mcp_servers.prisma-postgres]
+url = "https://mcp.prisma.io/mcp"
+bearer_token_env_var = "PRISMA_TOKEN"
+
+[mcp_servers.rentahuman]
+url = "https://rentahuman.ai/api/mcp"
+env_http_headers = { "x-api-key" = "RENTAHUMAN_API_KEY" }
+
+[mcp_servers.microsoft-learn]
+url = "https://learn.microsoft.com/api/mcp"
+
+[mcp_servers.twilio-docs]
+url = "https://mcp.twilio.com/docs"
+
+[mcp_servers.wordpress]
+command = "/var/home/diego/.local/bin/wordpress-mcp-wrapper"
+args = []

@@ -219,6 +219,7 @@ MoveZoomUp=MoveZoomDown
 Switch One Desktop Up=Switch One Desktop Down
 Switch One Desktop to the Left=Switch One Desktop to the Right
 Switch One Desktop to the Right=Switch One Desktop to the Left
+Switch Window Down=Switch Window Up
 Switch Window Left=Switch Window Right
 Switch Window Right=Switch Window Left
 Switch Window Up=Switch Window Down

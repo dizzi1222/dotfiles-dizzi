@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=Cloudmoon (Cloud Gaming)
+Comment=Open Cloudmoon (Cloud Gaming)
+Exec=zen-app --new-window --kiosk https://web.cloudmoonapp.com/es/
+Terminal=false
+Type=Application
+Icon=/home/diego/.local/share/icons/Cloudmoon_(Cloud_Gaming).png
+Categories=Network;
+StartupNotify=true
+StartupWMClass=Cloudmoon_(Cloud_Gaming)
