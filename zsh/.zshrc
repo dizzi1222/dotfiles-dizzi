@@ -802,7 +802,13 @@ gitflow() {
       ;;
     13)
       echo "💾 Savepoint: aplastando al commit raíz..."
-      git reset --soft 3273e35e # newbie NixOS savepoitn commit
+      local root_commit
+      root_commit=$(git rev-list --max-parents=0 HEAD 2>/dev/null | head -n 1)
+      if [[ -z "$root_commit" ]]; then
+        echo "❌ No se pudo encontrar el commit raíz"
+        return 1
+      fi
+      git reset --soft "$root_commit" || return 1
       git add -A
       git commit --amend --no-edit
       echo "✅ Savepoint creado: $(git rev-parse --short HEAD) ($(git rev-list --count HEAD) commits)"
