@@ -1459,21 +1459,26 @@ fi   # fi para if [ ... ] (línea 338)
 
 # SwayNC 0.11.0 corrige que actualizar un botón toggle dispare también su acción.
 SWAYNC_VERSION="0.11.0"
-SWAYNC_TAG="v${SWAYNC_VERSION}"
 SWAYNC_BIN="$HOME/.local/bin/swaync"
 SWAYNC_SOURCE="$HOME/build-swaync"
-# Parche propio: en el proxy MPRIS del navegador la carátula es el logo del sitio y la
-# miniatura queda de fondo (opción app-icon-cover, ver swaync-bazzite-config.jq).
-SWAYNC_PATCH="$HOME/dotfiles-dizzi/home/scripts/swaync-bazzite-mpris-app-icon.patch"
-SWAYNC_PATCH_ID=$(sha256sum "$SWAYNC_PATCH" | cut -c1-16)
-SWAYNC_PATCH_STAMP="$HOME/.local/lib/swaync/patch.sha256"
+# Fork propio con las correcciones de Bazzite sobre v0.11.0: MPRIS sin duplicados,
+# carátula acotada a image-size (el fallback upstream la pintaba a 512 px) y rueda
+# sobre los márgenes del panel que desplaza la lista de notificaciones.
+# El parche suelto (home/scripts/swaync-bazzite-mpris-app-icon.patch) queda de respaldo.
+SWAYNC_REPO="https://github.com/dizzi1222/SwayNotificationCenter.git"
+SWAYNC_BRANCH="bazzite-fixes"
+SWAYNC_STAMP="$HOME/.local/lib/swaync/patch.sha256"
 SWAYNC_CURRENT_VERSION=""
 if [ -x "$SWAYNC_BIN" ]; then
   SWAYNC_CURRENT_VERSION=$(timeout 5 "$SWAYNC_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
 fi
+# SHA publicado de la rama: si avanzó, hay que recompilar. Sin red se deja vacío y no
+# se fuerza la recompilación (el binario instalado sigue funcionando).
+SWAYNC_COMMIT=$(git ls-remote "$SWAYNC_REPO" "refs/heads/${SWAYNC_BRANCH}" 2>/dev/null | cut -c1-40 || true)
 
-if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bin/swaync-client" ] ||
-  [ "$(cat "$SWAYNC_PATCH_STAMP" 2>/dev/null || true)" != "$SWAYNC_PATCH_ID" ]; then
+if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bin/swaync-client" ] || {
+  [ -n "$SWAYNC_COMMIT" ] && [ "$(cat "$SWAYNC_STAMP" 2>/dev/null || true)" != "$SWAYNC_COMMIT" ]
+}; then
   if ! command -v distrobox >/dev/null 2>&1; then
     echo "  ⚠️  Instala distrobox para actualizar SwayNC a ${SWAYNC_VERSION}."
   elif gum confirm "¿Compilar SwayNC ${SWAYNC_VERSION} (con parche MPRIS) en distrobox 'build'?"; then
@@ -1481,31 +1486,21 @@ if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bi
       distrobox create --name build --image registry.fedoraproject.org/fedora:45 --yes
     fi
     if [ ! -d "$SWAYNC_SOURCE/.git" ]; then
-      git clone --depth 1 --branch "$SWAYNC_TAG" \
-        https://github.com/ErikReider/SwayNotificationCenter.git "$SWAYNC_SOURCE"
+      git clone --depth 1 --branch "$SWAYNC_BRANCH" "$SWAYNC_REPO" "$SWAYNC_SOURCE"
     else
-      # El único cambio local admitido es el parche propio: se retira la copia aplicada
-      # (o el parche actual) y se vuelve a aplicar tras el checkout.
-      if [ -n "$(git -C "$SWAYNC_SOURCE" status --porcelain)" ]; then
-        for SWAYNC_OLD_PATCH in "$SWAYNC_SOURCE/.git/swaync-bazzite.patch" "$SWAYNC_PATCH"; do
-          if [ -f "$SWAYNC_OLD_PATCH" ] && git -C "$SWAYNC_SOURCE" apply -R "$SWAYNC_OLD_PATCH" 2>/dev/null; then
-            break
-          fi
-        done
-      fi
-      if [ -n "$(git -C "$SWAYNC_SOURCE" status --porcelain)" ]; then
-        echo "  ❌ $SWAYNC_SOURCE tiene cambios locales; no se actualizará SwayNC." >&2
+      # Los cambios locales se descartan a propósito: la rama del fork ya trae todos
+      # los parches, así que no hay nada que reaplicar a mano.
+      git -C "$SWAYNC_SOURCE" remote get-url fork >/dev/null 2>&1 ||
+        git -C "$SWAYNC_SOURCE" remote add fork "$SWAYNC_REPO"
+      git -C "$SWAYNC_SOURCE" remote set-url fork "$SWAYNC_REPO"
+      if ! git -C "$SWAYNC_SOURCE" fetch --depth 1 fork \
+        "+refs/heads/${SWAYNC_BRANCH}:refs/remotes/fork/${SWAYNC_BRANCH}"; then
+        echo "  ❌ No se pudo descargar ${SWAYNC_BRANCH} de ${SWAYNC_REPO}." >&2
         exit 1
       fi
-      git -C "$SWAYNC_SOURCE" fetch --depth 1 origin \
-        "refs/tags/${SWAYNC_TAG}:refs/tags/${SWAYNC_TAG}"
-      git -C "$SWAYNC_SOURCE" checkout --detach "$SWAYNC_TAG"
+      git -C "$SWAYNC_SOURCE" checkout -q -f -B "$SWAYNC_BRANCH" "fork/${SWAYNC_BRANCH}"
+      git -C "$SWAYNC_SOURCE" reset -q --hard "fork/${SWAYNC_BRANCH}"
     fi
-    if ! git -C "$SWAYNC_SOURCE" apply "$SWAYNC_PATCH"; then
-      echo "  ❌ El parche $(basename "$SWAYNC_PATCH") no aplica sobre ${SWAYNC_TAG}." >&2
-      exit 1
-    fi
-    cp "$SWAYNC_PATCH" "$SWAYNC_SOURCE/.git/swaync-bazzite.patch"
     distrobox enter build -- bash -lc 'sudo dnf install -y vala meson sassc gtk3-devel gtk-layer-shell-devel libgee-devel json-glib-devel libhandy-devel granite-devel scdoc gobject-introspection-devel pulseaudio-libs-devel && cd ~/build-swaync && rm -rf build && meson setup build --prefix=$HOME/.local -Dsystemd-service=false -Dman-pages=false -Dzsh-completions=false -Dbash-completions=false -Dfish-completions=false && ninja -C build && ninja -C build install'
     mkdir -p "$HOME/.local/lib/swaync"
     # --remove-destination crea inodos nuevos: un swaync en marcha conserva las bibliotecas mapeadas.
@@ -1537,9 +1532,9 @@ if [ "$SWAYNC_CURRENT_VERSION" != "$SWAYNC_VERSION" ] || [ ! -x "$HOME/.local/bi
         exit 1
       fi
     done
-    printf '%s\n' "$SWAYNC_PATCH_ID" >"$SWAYNC_PATCH_STAMP"
+    printf '%s\n' "$(git -C "$SWAYNC_SOURCE" rev-parse HEAD)" >"$SWAYNC_STAMP"
     SWAYNC_CURRENT_VERSION="$SWAYNC_VERSION"
-    echo "  ✓ SwayNC ${SWAYNC_VERSION} (con parche MPRIS) y swaync-client instalados."
+    echo "  ✓ SwayNC ${SWAYNC_VERSION} (rama ${SWAYNC_BRANCH}) y swaync-client instalados."
   fi
 fi
 
