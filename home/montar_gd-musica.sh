@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Montaje de gd-musica con validación de OAuth, log persistente y endpoint de
 # control (rc) para monitorear el VFS del montaje.
+# Robusto para auto-montaje al arranque: mata procesos previos y libera puertos.
 set -euo pipefail
 
 mountpoint="$HOME/mi_gdmusica"
@@ -9,9 +10,14 @@ log_file="$log_dir/gd-musica.log"
 rc_addr="127.0.0.1:5572"
 mkdir -p "$mountpoint" "$log_dir"
 
-fusermount -u "$mountpoint" 2>/dev/null || fusermount -uz "$mountpoint" 2>/dev/null || true
+# 1. Matar cualquier rclone mount previo para ESTE remote (evita puerto 5572 ocupado)
+pkill -f "rclone mount gd-musica:" 2>/dev/null || true
+pkill -f "rclone.*--rc-addr $rc_addr" 2>/dev/null || true
 
-# Verifica el OAuth antes de montar: un 401 lanzado en background parece un
+# 2. Forzar desmontaje si hay montaje previo (incluso obsoleto con E/S error)
+fusermount -uz "$mountpoint" 2>/dev/null || true
+
+# 3. Verifica el OAuth antes de montar: un 401 lanzado en background parece un
 # montaje exitoso y deja el directorio vacío sin explicación.
 if ! rclone lsd gd-musica: --max-depth 1 > /dev/null 2> "$log_file"; then
   echo "No se pudo autenticar gd-musica:. Diagnóstico: $log_file" >&2
@@ -28,7 +34,6 @@ fi
 if ! rclone mount gd-musica:/ "$mountpoint" \
   --vfs-cache-mode full \
   --vfs-cache-max-size 2G --vfs-cache-max-age 24h \
-  --links \
   --stats 30s \
   --rc --rc-addr "$rc_addr" \
   --log-file "$log_file" --log-level INFO \
