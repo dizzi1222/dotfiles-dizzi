@@ -1,5 +1,5 @@
 diff --git a/src/configSchema.json b/src/configSchema.json
-index 1d88d82..cb55f08 100644
+index 1d88d82..50810a2 100644
 --- a/src/configSchema.json
 +++ b/src/configSchema.json
 @@ -420,6 +420,14 @@
@@ -17,8 +17,97 @@ index 1d88d82..cb55f08 100644
          }
        }
      },
+@@ -428,6 +436,12 @@
+       "description": "A widget to add a grid of buttons that execute shell commands",
+       "additionalProperties": false,
+       "properties": {
++        "buttons-per-row": {
++          "type": "integer",
++          "description": "Maximum number of buttons per row in the grid",
++          "minimum": 1,
++          "default": 4
++        },
+         "actions": {
+           "type": "array",
+           "description": "A list of actions containing a label and a command",
+diff --git a/src/controlCenter/controlCenter.vala b/src/controlCenter/controlCenter.vala
+index 6f66020..4b4fdd7 100644
+--- a/src/controlCenter/controlCenter.vala
++++ b/src/controlCenter/controlCenter.vala
+@@ -201,6 +201,48 @@ namespace SwayNotificationCenter {
+                                               scroll_animation_value_cb,
+                                               scroll_animation_done_cb);
+             list_box.draw.connect (list_box_draw_cb);
++            // La rueda sobre un slider la consume el Gtk.Scale (ajusta el volumen);
++            // la que llega sin consumir (márgenes del panel, etiquetas, título)
++            // desplaza la lista de notificaciones.
++            this.scroll_event.connect ((_widget, event) => scroll_event_cb (event));
++        }
++
++        /// Reenvía al listado la rueda que ningún widget del panel consumió.
++        /// @param event Evento de rueda recibido por la ventana
++        /// @return `true` si la lista se desplazó (evento manejado)
++        private bool scroll_event_cb (Gdk.EventScroll event) {
++            unowned Gtk.Adjustment adjustment = scrolled_window.vadjustment;
++            if (adjustment.get_upper () - adjustment.get_page_size () <= 0) {
++                return false; // No hay notificaciones que desplazar
++            }
++
++            // Delega en el ScrolledWindow para heredar su scroll suave y el natural
++            if (scrolled_window.scroll_event (event)) {
++                return true;
++            }
++
++            // Fallback por si el ScrolledWindow no reconoce el evento reenviado:
++            // mismo paso que GTK 3 para eventos discretos (~10% de la página)
++            double delta = 0;
++            Gdk.ScrollDirection direction;
++            if (event.get_scroll_direction (out direction)) {
++                if (direction == Gdk.ScrollDirection.UP) {
++                    delta = -1;
++                } else if (direction == Gdk.ScrollDirection.DOWN) {
++                    delta = 1;
++                }
++            } else {
++                double delta_x, delta_y;
++                if (event.get_scroll_deltas (out delta_x, out delta_y)) {
++                    delta = delta_y;
++                }
++            }
++            if (delta == 0) {
++                return false;
++            }
++            adjustment.set_value (
++                adjustment.get_value () + delta * adjustment.get_page_size () * 0.1);
++            return true;
+         }
+ 
+         void fade_animation_value_cb (double progress) {
+diff --git a/src/controlCenter/widgets/buttonsGrid/buttonsGrid.vala b/src/controlCenter/widgets/buttonsGrid/buttonsGrid.vala
+index 9b79503..3402ddb 100644
+--- a/src/controlCenter/widgets/buttonsGrid/buttonsGrid.vala
++++ b/src/controlCenter/widgets/buttonsGrid/buttonsGrid.vala
+@@ -23,6 +23,18 @@ namespace SwayNotificationCenter.Widgets {
+ 
+             Gtk.FlowBox container = new Gtk.FlowBox ();
+             container.set_selection_mode (Gtk.SelectionMode.NONE);
++
++            // buttons-per-row: limits how many buttons per row in the FlowBox
++            if (config != null) {
++                Json.Node ? bpr = config.get_member ("buttons-per-row");
++                if (bpr != null && bpr.get_node_type () == Json.NodeType.VALUE) {
++                    int per_row = (int) bpr.get_int ();
++                    if (per_row > 0) {
++                        container.set_max_children_per_line (per_row);
++                    }
++                }
++            }
++
+             pack_start (container, true, true, 0);
+ 
+             // add action to container
 diff --git a/src/controlCenter/widgets/mpris/mpris.vala b/src/controlCenter/widgets/mpris/mpris.vala
-index 1241e09..6ae34a6 100644
+index 1241e09..347cc68 100644
 --- a/src/controlCenter/widgets/mpris/mpris.vala
 +++ b/src/controlCenter/widgets/mpris/mpris.vala
 @@ -4,6 +4,7 @@ namespace SwayNotificationCenter.Widgets.Mpris {
@@ -50,7 +139,16 @@ index 1241e09..6ae34a6 100644
              }
  
              hide ();
-@@ -169,7 +184,8 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+@@ -161,15 +176,12 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+         }
+ 
+         private bool check_player_exists (string name) {
+-            foreach (string name_check in players.get_keys_as_array ()) {
+-                if (name_check.has_prefix (name)
+-                    || name.has_prefix (name_check)) return true;
+-            }
+-            return false;
++            return players.contains (name);
          }
  
          private void add_player (string name, MprisSource source) {
@@ -60,7 +158,7 @@ index 1241e09..6ae34a6 100644
              player.get_style_context ().add_class ("%s-player".printf (css_class_name));
              carousel.prepend (player);
              players.set (name, player);
-@@ -213,6 +229,16 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+@@ -213,6 +225,16 @@ namespace SwayNotificationCenter.Widgets.Mpris {
              carousel.scroll_to (children.nth_data (position));
          }
  
@@ -78,7 +176,7 @@ index 1241e09..6ae34a6 100644
              foreach (string blacklistedPattern in mpris_config.blacklist) {
                  if (blacklistedPattern == null || blacklistedPattern.length == 0) {
 diff --git a/src/controlCenter/widgets/mpris/mpris_player.vala b/src/controlCenter/widgets/mpris/mpris_player.vala
-index be78b28..07f4762 100644
+index be78b28..7ccec20 100644
 --- a/src/controlCenter/widgets/mpris/mpris_player.vala
 +++ b/src/controlCenter/widgets/mpris/mpris_player.vala
 @@ -42,10 +42,14 @@ namespace SwayNotificationCenter.Widgets.Mpris {
@@ -135,16 +233,58 @@ index be78b28..07f4762 100644
                      surface = Functions.round_surface (surface,
                                                         mpris_config.image_size,
                                                         mpris_config.image_size,
-@@ -405,6 +422,15 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+@@ -382,15 +399,12 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+             }
+             Gtk.IconInfo ? icon_info = null;
+             if (icon != null) {
+-                album_art.set_from_gicon (icon, Gtk.IconSize.INVALID);
+                 icon_info = Gtk.IconTheme.get_default ().lookup_by_gicon (icon,
+                                                                           mpris_config.image_size,
+                                                                           Gtk.IconLookupFlags.USE_BUILTIN);
+             } else {
+                 // Default icon
+                 string icon_name = "audio-x-generic-symbolic";
+-                album_art.set_from_icon_name (icon_name,
+-                                              Gtk.IconSize.INVALID);
+                 icon_info = Gtk.IconTheme.get_default ().lookup_icon (icon_name,
+                                                                       mpris_config.image_size,
+                                                                       Gtk.IconLookupFlags.USE_BUILTIN);
+@@ -399,12 +413,41 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+             if (icon_info != null) {
+                 try {
+                     this.album_art_pixbuf = icon_info.load_icon ();
++                    // Se pinta desde un pixbuf ya escalado: set_from_gicon con
++                    // Gtk.IconSize.INVALID dibuja el icono a su tamaño natural
++                    // (512 px), y eso estira todo el panel.
++                    album_art.set_from_pixbuf (scaled_app_icon (this.album_art_pixbuf));
+                 } catch (Error e) {
+                     warning ("Could not load icon: %s", e.message);
+                 }
              }
          }
  
++        /** Escala un icono a image-size, multiplicado por la escala de la pantalla. */
++        private Gdk.Pixbuf scaled_app_icon (Gdk.Pixbuf pixbuf) {
++            int scale = get_style_context ().get_scale ();
++            if (scale <= 0) scale = 1;
++            int px = mpris_config.image_size > 0 ? mpris_config.image_size : 96;
++            return pixbuf.scale_simple (px * scale, px * scale,
++                                        Gdk.InterpType.BILINEAR);
++        }
++
 +        /** Shows the DesktopEntry icon as the cover. False when there is no icon. */
 +        private bool set_cover_from_app_icon () {
 +            if (!(desktop_entry is DesktopAppInfo)) return false;
 +            Icon ? icon = desktop_entry.get_icon ();
 +            if (icon == null) return false;
-+            album_art.set_from_gicon (icon, Gtk.IconSize.INVALID);
++            try {
++                Gtk.IconInfo info = Gtk.IconTheme.get_default ().lookup_by_gicon (
++                    icon, mpris_config.image_size, Gtk.IconLookupFlags.USE_BUILTIN);
++                album_art.set_from_pixbuf (scaled_app_icon (info.load_icon ()));
++            } catch (Error e) {
++                warning ("Could not load app icon cover: %s", e.message);
++                return false;
++            }
 +            return true;
 +        }
 +
