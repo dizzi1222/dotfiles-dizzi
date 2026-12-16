@@ -22,40 +22,37 @@
     "title": {
       "text": "Notifications",
       "clear-all-button": true,
-      "button-text": ""
+      "button-text": "\ueabf"
     },
     "mpris": {
       "show-album-art": "always",
       "loop-carousel": true
     },
     "volume": {
-      "label": "󰎇",
-      "expand-button-label": "󰘖",
-      "collapse-button-label": "󰁄",
+      "label": "\udb80\udf87",
+      "expand-button-label": "\udb81\ude16",
+      "collapse-button-label": "\udb80\udc44",
       "show-per-app": true,
       "show-per-app-icon": true,
       "show-per-app-label": false
     },
     "backlight": {
-      "label": "󰃟",
+      "label": "\udb80\udcdf",
       "device": "intel_backlight"
     },
-
     "backlight#amdgpu": {
-      "label": "󰋹",
+      "label": "\udb80\udef9",
       "device": "amdgpu_bl1"
     },
-
     "slider#vanzuh": {
-      "label": "󰌌",
+      "label": "\udb80\udf0c",
       "max": 3,
       "max_limit": 3,
       "cmd_getter": "vanzuh-kbd-backlight get",
       "cmd_setter": "vanzuh-kbd-backlight set $value"
     },
-
     "slider": {
-      "label": "󰌌",
+      "label": "\udb80\udf0c",
       "max": 2,
       "max_limit": 2,
       "cmd_getter": "cat /sys/class/leds/tpacpi::kbd_backlight/brightness",
@@ -65,41 +62,41 @@
       "buttons-per-row": 4,
       "actions": [
         {
-          "label": "󰗼",
+          "label": "\udb81\uddfc",
           "command": "hyprctl dispatch exit"
         },
         {
-          "label": "󰍁",
+          "label": "\udb80\udf41",
           "command": "hyprlock"
         },
         {
-          "label": "󰜉",
+          "label": "\udb81\udf09",
           "command": "reboot"
         },
         {
-          "label": "",
+          "label": "\uf011",
           "command": "shutdown now"
         },
         {
-          "label": "󰤨",
+          "label": "\udb82\udd28",
           "type": "toggle",
           "command": "/home/diego/scripts/wifi-toggle.sh",
           "update-command": "sh -c 'nmcli radio wifi | grep -q enabled && echo true || echo false'"
         },
         {
-          "label": "",
+          "label": "\uf294",
           "type": "toggle",
           "command": "/home/diego/.config/eww/scripts/bluetuith-swaync.sh",
           "update-command": "/home/diego/scripts/bluetooth-status.sh"
         },
         {
-          "label": "󰖔",
+          "label": "\udb81\udd94",
           "type": "toggle",
           "command": "/home/diego/.config/eww/scripts/toggle-night-mode.sh",
           "update-command": "/home/diego/.config/eww/scripts/toggle-night-mode.sh status"
         },
         {
-          "label": "",
+          "label": "\uec08",
           "type": "toggle",
           "command": "/home/diego/.config/eww/scripts/toggle-dnd.sh",
           "update-command": "/home/diego/.config/eww/scripts/get-dnd-status.sh"
@@ -150,5 +147,8 @@
       "state": "muted",
       "app-name": "Espanso"
     }
+  },
+  "mpris": {
+    "image-size": 144
   }
 }
