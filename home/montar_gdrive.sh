@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Montaje de gdrive con diagnóstico visible, log persistente y endpoint de control
 # (rc) para monitorear el VFS del montaje desde el navegador o con rclone rc.
+# Robusto para auto-montaje al arranque: mata procesos previos y libera puertos.
 set -euo pipefail
 
 mountpoint="$HOME/mi_gdrive"
@@ -9,10 +10,14 @@ log_file="$log_dir/gdrive-mount.log"
 rc_addr="127.0.0.1:5570"
 mkdir -p "$mountpoint" "$log_dir"
 
-# Desmontar previo (evita montajes obsoletos con token caducado que dan E/S)
-fusermount -u "$mountpoint" 2>/dev/null || true
+# 1. Matar cualquier rclone mount previo para ESTE remote (evita puerto 5570 ocupado)
+pkill -f "rclone mount gdrive:" 2>/dev/null || true
+pkill -f "rclone.*--rc-addr $rc_addr" 2>/dev/null || true
 
-# Validar OAuth antes de montar: un 401 en background parece éxito pero deja
+# 2. Forzar desmontaje si hay montaje previo (incluso obsoleto con E/S error)
+fusermount -uz "$mountpoint" 2>/dev/null || true
+
+# 3. Validar OAuth antes de montar: un 401 en background parece éxito pero deja
 # el directorio vacío sin explicación.
 if ! rclone lsd gdrive: --max-depth 1 > /dev/null 2> "$log_file"; then
   echo "No se pudo autenticar gdrive:. Diagnóstico: $log_file" >&2
