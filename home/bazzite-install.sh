@@ -725,6 +725,14 @@ if command -v flatpak >/dev/null 2>&1; then
     flatpak install -y flathub io.github.martchus.syncthingtray
   fi
 
+  if gum confirm "¿Instalar Telegram Desktop (flatpak)?"; then
+    flatpak install -y flathub org.telegram.desktop
+  fi
+
+  if gum confirm "¿Instalar WhatSie (flatpak) — WhatsApp de escritorio?"; then
+    flatpak install -y flathub com.ktechpit.whatsie
+  fi
+
   # ===========================================================================
   # Nadare — launcher open-source de juegos anime (FrostLinux)
   # Usa un repo Flatpak propio y firmado (https://flatpak.nadare.app/); no está
