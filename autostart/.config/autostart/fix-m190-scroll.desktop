@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Fix M190 Scroll (igual a G305)
+Comment=Elimina overrides de ScrollFactor y PointerAccelerationProfile del M190 para igualar config a G305
+Exec=sh -c 'kwriteconfig6 --file kcminputrc --group "Libinput" --group "1133" --group "50498" --group "Logitech Wireless Receiver Mouse" --delete-key ScrollFactor 2>/dev/null; kwriteconfig6 --file kcminputrc --group "Libinput" --group "1133" --group "50498" --group "Logitech Wireless Receiver Mouse" --delete-key PointerAccelerationProfile 2>/dev/null; kwriteconfig6 --file kcminputrc --group Mouse --key leftHanded true 2>/dev/null'
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;Plasma;

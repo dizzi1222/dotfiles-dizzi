@@ -211,7 +211,7 @@ view_zoom_in=Meta++\tMeta+=,Meta++\tMeta+=,Ampliar
 view_zoom_out=Meta+-,Meta+-,Reducir
 
 [kwin][$InverseAction]
-Cycle Overview Opposite=Cycle Overview
+Cycle Overview=Cycle Overview Opposite
 Decrease Opacity=Increase Opacity
 MoveZoomDown=MoveZoomUp
 MoveZoomRight=MoveZoomLeft
