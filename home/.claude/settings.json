@@ -22,7 +22,16 @@
     ]
   },
   "enabledPlugins": {
-    "lua-lsp@claude-plugins-official": true
+    "lua-lsp@claude-plugins-official": true,
+    "delta@zed-industries": true
+  },
+  "extraKnownMarketplaces": {
+    "zed-industries": {
+      "source": {
+        "source": "github",
+        "repo": "zed-industries/delta-claude"
+      }
+    }
   },
   "language": "spanish",
   "voice": {

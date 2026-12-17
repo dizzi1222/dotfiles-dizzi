@@ -506,6 +506,44 @@ if gum confirm "¿Instalar Grok Build CLI oficial de xAI (grok)?"; then
   fi
 fi
 
+# Delta (zed-industries): app de escritorio + CLI `delta` en ~/.local.
+if gum confirm "¿Instalar Delta (CLI y app de escritorio)?"; then
+  if curl -fsSL https://delta.dev/install.sh | sh; then
+    echo "✓ Delta instalado en ~/.local/delta.app (CLI: ~/.local/bin/delta)"
+  else
+    echo "⚠️  Falló la instalación de Delta; visita https://delta.dev/download"
+  fi
+fi
+
+# Figma (cliente NO oficial figma-linux, AppImage). Las releases no publican
+# checksums y la última es v0.11.5 (oct 2024): se instala sin verificar hash.
+if gum confirm "¿Instalar Figma (figma-linux, AppImage no oficial)?"; then
+  FIGMA_URL="$(curl -fsSL https://api.github.com/repos/Figma-Linux/figma-linux/releases/latest |
+    jq -r '.assets[] | select(.name | test("linux_x86_64\\.AppImage$")) | .browser_download_url' | head -1)"
+  FIGMA_TMP="$(mktemp -d)"
+  mkdir -p "$HOME/Applications" "$HOME/.local/share/applications" "$HOME/.local/share/icons"
+  if [ -n "$FIGMA_URL" ] && curl -fL -o "$FIGMA_TMP/Figma.AppImage" "$FIGMA_URL"; then
+    chmod +x "$FIGMA_TMP/Figma.AppImage"
+    install -m 755 "$FIGMA_TMP/Figma.AppImage" "$HOME/Applications/Figma.AppImage"
+    (cd "$FIGMA_TMP" && "$HOME/Applications/Figma.AppImage" --appimage-extract 'usr/share/icons/hicolor/512x512/apps/*.png' >/dev/null 2>&1) &&
+      install -D -m 644 "$FIGMA_TMP"/squashfs-root/usr/share/icons/hicolor/512x512/apps/figma-linux.png "$HOME/.local/share/icons/figma-linux.png"
+    cat >"$HOME/.local/share/applications/figma-linux.desktop" <<DESKTOP
+[Desktop Entry]
+Name=Figma
+Comment=Figma (cliente no oficial figma-linux)
+Exec=$HOME/Applications/Figma.AppImage %U
+Type=Application
+Icon=$HOME/.local/share/icons/figma-linux.png
+Categories=Graphics;
+Terminal=false
+DESKTOP
+    echo "✓ Figma instalado en ~/Applications/Figma.AppImage"
+  else
+    echo "⚠️  No se pudo descargar Figma; https://github.com/Figma-Linux/figma-linux/releases"
+  fi
+  rm -rf "$FIGMA_TMP"
+fi
+
 # Grok Bot de escritorio oficial: RPM nativo firmado y actualizable por rpm-ostree.
 if gum confirm "¿Instalar Grok Bot oficial (aplicación nativa RPM)?"; then
   GROK_BOT_FEED_PLATFORM=""
