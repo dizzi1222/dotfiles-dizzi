@@ -1,0 +1,232 @@
+#!/data/data/com.termux/files/usr/bin/python3
+"""delta-cowork: sesiones compartidas entre agentes mediante hilos de Delta.
+
+Cada agente (opencode, hermes, codex, agy, claude...) se identifica con su propio
+`--source`/`--external-id` dentro del MISMO hilo, así varios agentes (y personas)
+escriben y leen en una conversación compartida. Solo usa la CLI `delta`.
+
+AVISO: cualquier registro que se añada a un hilo se sube a la nube de Delta
+(privado por defecto). Por eso `start` y `share` exigen --yes.
+
+Uso:
+  delta-cowork start [--title T] --yes        crea el hilo (privado) y devuelve el enlace
+  delta-cowork share [--invite a@b.com ...]   comparte: invitados por correo, o toda la organización con --org --yes
+  delta-cowork join <enlace|id>               este agente entra en un hilo existente
+  delta-cowork say <texto>                    escribe un mensaje como agente
+  delta-cowork prompt <texto>                 escribe una instrucción/prompt para los demás agentes
+  delta-cowork read [--all] [--wait S]        muestra lo que escribieron los demás (solo lo nuevo)
+  delta-cowork status | leave
+Agente: --agent NOMBRE o variable DELTA_COWORK_AGENT (por defecto «agent»).
+"""
+import argparse
+import json
+import os
+import select
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "delta-cowork"
+MESSAGE_KINDS = {"user_message", "agent_message"}
+
+
+def fail(msg):
+  """Imprime un error y termina con código 1."""
+  print(f"delta-cowork: {msg}", file=sys.stderr)
+  sys.exit(1)
+
+
+def delta(*args, stdin=None):
+  """Ejecuta `delta --json ...` y devuelve la última línea JSON (o fallo legible)."""
+  try:
+    p = subprocess.run(["delta", "--json", *args], input=stdin, capture_output=True, text=True, timeout=90)
+  except FileNotFoundError:
+    fail("no se encuentra la CLI `delta` (instálala: https://delta.dev/install.sh)")
+  lines = [ln for ln in (p.stdout or "").splitlines() if ln.strip()]
+  if p.returncode != 0:
+    detail = ""
+    for ln in lines + (p.stderr or "").splitlines():
+      try:
+        detail = json.loads(ln).get("error", {}).get("message", "") or detail
+      except ValueError:
+        pass
+    fail(detail or (p.stderr or "error de delta").strip().splitlines()[-1])
+  out = []
+  for ln in lines:
+    try:
+      out.append(json.loads(ln))
+    except ValueError:
+      pass
+  return out
+
+
+def state_path(agent):
+  return STATE_DIR / f"{agent}.json"
+
+
+def load(agent):
+  p = state_path(agent)
+  if not p.exists():
+    fail(f"«{agent}» no está en ningún hilo. Usa `delta-cowork start --yes` o `delta-cowork join <enlace>`")
+  return json.loads(p.read_text())
+
+
+def save(agent, data):
+  STATE_DIR.mkdir(parents=True, exist_ok=True)
+  p = state_path(agent)
+  p.write_text(json.dumps(data))
+  p.chmod(0o600)
+
+
+def ident(agent):
+  """Identidad estable de un agente ante Delta: (source, producer-name)."""
+  return f"dizzi-{agent}", agent.capitalize()
+
+
+def status(st):
+  src, _ = ident(st["agent"])
+  return delta("thread", "status", st["thread_id"], "--source", src, "--external-id", st["external_id"])[-1]
+
+
+def append(st, records):
+  """Añade registros al hilo numerándolos desde next_sequence."""
+  src, name = ident(st["agent"])
+  seq = status(st)["producer"]["next_sequence"]
+  lines = []
+  for r in records:
+    lines.append(json.dumps({"schemaVersion": 1, "sequence": seq, "update": r}, ensure_ascii=False))
+    seq += 1
+  delta("thread", "append", st["thread_id"], "--source", src, "--external-id", st["external_id"],
+        "--producer-name", name, stdin="\n".join(lines) + "\n")
+
+
+def message(kind, agent, text):
+  return {"sessionUpdate": kind, "messageId": uuid.uuid4().hex[:16],
+          "content": [{"type": "text", "text": f"[{agent}] {text}"}]}
+
+
+def cmd_start(a):
+  if not a.yes:
+    fail("esto sube la conversación a la nube de Delta (hilo privado). Repite con --yes tras confirmarlo con el usuario")
+  org = next((o["organization"]["id"] for o in delta("org", "current") if "organization" in o), None)
+  if not org:
+    fail("no hay organización seleccionada (`delta org list`)")
+  src, _ = ident(a.agent)
+  ext = f"{a.agent}-{uuid.uuid4().hex[:10]}"
+  tid = delta("thread", "create", "--source", src, "--external-id", ext,
+              "--organization", org, "--visibility", "private")[-1]["thread_id"]
+  st = {"agent": a.agent, "thread_id": tid, "external_id": ext, "seen": []}
+  save(a.agent, st)
+  if a.title:
+    append(st, [{"sessionUpdate": "session_info_update", "title": a.title}])
+  print(f"Hilo privado creado. Enlace: {status(st).get('url')}")
+
+
+def cmd_join(a):
+  src, _ = ident(a.agent)
+  ext = f"{a.agent}-{uuid.uuid4().hex[:10]}"
+  info = delta("thread", "status", a.thread, "--source", src, "--external-id", ext)[-1]
+  save(a.agent, {"agent": a.agent, "thread_id": info["thread_id"], "external_id": ext, "seen": []})
+  print(f"{a.agent} entró en «{info.get('title')}». Enlace: {info.get('url')}")
+
+
+def cmd_share(a):
+  st = load(a.agent)
+  if a.invite:
+    for r in delta("thread", "invite", st["thread_id"], *a.invite):
+      print(json.dumps(r, ensure_ascii=False))
+  elif a.org:
+    if not a.yes:
+      fail("compartir con toda la organización exige --yes (confirma con el usuario)")
+    delta("thread", "share", st["thread_id"], "--visibility", "organization")
+  print(f"Enlace: {status(st).get('url')}")
+
+
+def cmd_write(kind):
+  def run(a):
+    append(load(a.agent), [message(kind, a.agent, " ".join(a.text))])
+    print("enviado")
+  return run
+
+
+def cmd_read(a):
+  st = load(a.agent)
+  src, _ = ident(a.agent)
+  args = ["delta", "--json", "thread", "watch", st["thread_id"]]
+  if not a.all_authors:
+    args += ["--source", src, "--external-id", st["external_id"]]
+  proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+  items, order, live_at, hard = {}, [], None, time.time() + 25
+  try:
+    while time.time() < hard:
+      if live_at and time.time() > live_at:
+        break
+      if not select.select([proc.stdout], [], [], 0.3)[0]:
+        continue
+      line = proc.stdout.readline()
+      if not line:
+        break
+      try:
+        ev = json.loads(line)
+      except ValueError:
+        continue
+      if ev.get("type") == "item":
+        it = ev["item"]
+        if it["id"] not in items:
+          order.append(it["id"])
+        items[it["id"]] = it
+      elif ev.get("type") == "live" and not live_at:
+        live_at = time.time() + a.wait
+  finally:
+    proc.terminate()
+  seen = set(st.get("seen", []))
+  shown = 0
+  for iid in order:
+    it = items[iid]
+    text = (it.get("content") or {}).get("text")
+    if it.get("kind") in MESSAGE_KINDS and text and (a.history or iid not in seen):
+      who = (it.get("author") or {}).get("name") or "?"
+      print(f"{text}" if text.startswith("[") else f"[{who}] {text}")
+      shown += 1
+    seen.add(iid)
+  st["seen"] = sorted(seen)
+  save(a.agent, st)
+  if not shown:
+    print("(sin mensajes nuevos)")
+
+
+def cmd_status(a):
+  st = load(a.agent)
+  info = status(st)
+  print(json.dumps({"titulo": info.get("title"), "enlace": info.get("url"), "visibilidad": info.get("visibility"),
+                    "subida": (info.get("upload") or {}).get("state"), "agente": a.agent}, ensure_ascii=False))
+
+
+def cmd_leave(a):
+  state_path(a.agent).unlink(missing_ok=True)
+  print("sesión local olvidada (el hilo sigue en Delta)")
+
+
+def main():
+  p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  p.add_argument("--agent", default=os.environ.get("DELTA_COWORK_AGENT", "agent"))
+  sub = p.add_subparsers(dest="cmd", required=True)
+  s = sub.add_parser("start"); s.add_argument("--title"); s.add_argument("--yes", action="store_true"); s.set_defaults(f=cmd_start)
+  s = sub.add_parser("join"); s.add_argument("thread"); s.set_defaults(f=cmd_join)
+  s = sub.add_parser("share"); s.add_argument("--invite", nargs="+"); s.add_argument("--org", action="store_true")
+  s.add_argument("--yes", action="store_true"); s.set_defaults(f=cmd_share)
+  s = sub.add_parser("say"); s.add_argument("text", nargs="+"); s.set_defaults(f=cmd_write("agent_message"))
+  s = sub.add_parser("prompt"); s.add_argument("text", nargs="+"); s.set_defaults(f=cmd_write("user_message"))
+  s = sub.add_parser("read"); s.add_argument("--all", dest="all_authors", action="store_true")
+  s.add_argument("--history", action="store_true"); s.add_argument("--wait", type=float, default=0.6); s.set_defaults(f=cmd_read)
+  sub.add_parser("status").set_defaults(f=cmd_status)
+  sub.add_parser("leave").set_defaults(f=cmd_leave)
+  a = p.parse_args()
+  a.agent = a.agent.lower()
+  a.f(a)
+
+
+if __name__ == "__main__":
+  main()

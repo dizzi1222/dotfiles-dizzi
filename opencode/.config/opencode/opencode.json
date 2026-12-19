@@ -89,6 +89,7 @@
       "render": { "type": "remote", "url": "https://mcp.render.com/mcp", "headers": { "Authorization": "Bearer {env:RENDER_API_KEY}" }, "oauth": false, "disabled": false },
       "supabase": { "type": "remote", "url": "https://mcp.supabase.com/mcp", "disabled": false },
       "webshare": { "type": "remote", "url": "https://mcp.webshare.io/", "disabled": false },
+      "wordpress": { "type": "local", "command": ["/data/data/com.termux/files/home/.local/bin/wordpress-mcp-wrapper"], "disabled": false },
       "todoist": {
         "type": "remote",
         "url": "https://ai.todoist.net/mcp",

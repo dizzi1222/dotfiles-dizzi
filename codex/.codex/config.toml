@@ -94,3 +94,8 @@ url = "https://learn.microsoft.com/api/mcp"
 
 [mcp_servers.twilio-docs]
 url = "https://mcp.twilio.com/docs"
+
+[mcp_servers.wordpress]
+command = "/data/data/com.termux/files/home/.local/bin/wordpress-mcp-wrapper"
+args = []
+enabled = true
