@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Aura Launcher
+Comment=AURA v1.1.3 launcher del juego con Wine/Proton Experimental (Steam), forzado a la NVIDIA (GTX 1650)
+Exec=env VKD3D_FILTER_DEVICE_NAME=NVIDIA VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json STEAM_COMPAT_DATA_PATH="/run/media/diego/Linux Hynix/aura-compatdata" STEAM_COMPAT_CLIENT_INSTALL_PATH="/home/diego/.local/share/Steam" "/run/media/diego/Linux Hynix/SteamLibrary/steamapps/common/Proton - Experimental/proton" run "Aura Launcher.exe"
+Icon=/home/diego/.local/share/icons/aura-launcher.png
+Path=/run/media/diego/Linux Hynix/AURA
+Terminal=false
+StartupNotify=false
+Categories=Game;
+Keywords=aura;launcher;gta;rockstar;mods;

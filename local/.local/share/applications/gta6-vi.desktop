@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GTA VI (PengVIn GCN5)
+GenericName=Grand Theft Auto VI
+Comment=Grand Theft Auto VI (build de Xbox Series X) en Linux con PengVIn + RADV xmem patched + wave32-in-64 para la Vega 56 (GCN5)
+Exec=/home/diego/.local/bin/gta6-vi
+Icon=/home/diego/.local/share/icons/gta6-vi.png
+Terminal=true
+StartupNotify=false
+Categories=Game;
+Keywords=gta;gta6;gta vi;pengvin;xmem;rockstar;vega;gcn5;wave32;

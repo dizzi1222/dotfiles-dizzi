@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PengVIn Launcher
+Comment=Set up and run the title
+Exec="/run/media/diego/Linux Hynix/pengvin-build/pengvin" gui
+Icon=pengvin
+Categories=Game;
+StartupWMClass=pengvin
+Terminal=false

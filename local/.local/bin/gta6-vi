@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Lanzador GTA VI (PengVIn GCN5) para la Vega 56
+#
+# Requiere: PengVIn construido en /run/media/diego/Linux Hynix/pengvin-build/pengvin
+# y el RADV parcheado en /run/media/diego/Linux Hynix/mesa-build (icd-patched.json).
+
+set -euo pipefail
+
+PENGVIN="/run/media/diego/Linux Hynix/pengvin-build/pengvin"
+GAME_DIR="${GAME_DIR:-/run/media/diego/Linux Hynix/GTA6.Xbox.v1.0.2.1-CYBERLEEK}"
+export VK_DRIVER_FILES="${VK_DRIVER_FILES:-/run/media/diego/Linux Hynix/mesa-build/icd-patched.json}"
+CACHE_DIR="${CACHE_DIR:-/run/media/diego/Linux Hynix/pengvin-cache}"
+
+if [[ ! -x "$PENGVIN" ]]; then
+    echo "ERROR: No se encuentra PengVIn en $PENGVIN" >&2
+    exit 1
+fi
+
+if [[ ! -f "$GAME_DIR/game_scarlett_master.exe" ]]; then
+    echo "ERROR: No se encuentra el juego en $GAME_DIR" >&2
+    exit 1
+fi
+
+exec "$PENGVIN" run --game "$GAME_DIR" --set paths.cache="$CACHE_DIR" "$@"

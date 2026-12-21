@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PengVIn Title
+Exec="/run/media/diego/Linux Hynix/pengvin-build/pengvin" run
+Icon=pengvin-title
+NoDisplay=true
+StartupWMClass=pengvin-title
+Terminal=false
