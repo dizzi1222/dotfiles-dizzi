@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VODKA
+Comment=GTA VI (Xbox) con VODKA 0.8.1; prefijo y caché en Linux Hynix
+Exec=/home/diego/Games/vodka/vodka-launcher
+Path=/home/diego/Games/vodka
+Icon=applications-games
+Terminal=false
+Categories=Game;
