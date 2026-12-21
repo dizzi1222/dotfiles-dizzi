@@ -266,6 +266,11 @@ case "$ICON" in
 "󱓞")
   sh ~/.config/eww/scripts/power-modes-fuzzel.sh
   ;;
+"󰂅")
+  # Alterna el límite de carga de BAT0 entre 80 % y 100 %.
+  # Notifica «Modo Casual normie» en ambos estados.
+  ~/.local/bin/battery-charge-toggle
+  ;;
 "")
   sh ~/.config/eww/scripts/toggle-game-mode.sh
   ;;

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# battery-charge-toggle — alterna el límite de carga de BAT0 entre 80 % y 100 %.
+# La primera vez instala con pkexec una regla udev que deja escribibles los
+# umbrales; después escribe directo sin privilegios.
+set -euo pipefail
+
+BAT="/sys/class/power_supply/BAT0"
+START="$BAT/charge_control_start_threshold"
+END="$BAT/charge_control_end_threshold"
+RULE="/etc/udev/rules.d/70-battery-charge-thresholds.rules"
+
+if [ ! -w "$START" ] || [ ! -w "$END" ]; then
+  pkexec sh -c '
+    printf "%s\n" "SUBSYSTEM==\"power_supply\", KERNEL==\"BAT0\", RUN+=\"/usr/bin/chmod 0666 /sys/class/power_supply/BAT0/charge_control_start_threshold /sys/class/power_supply/BAT0/charge_control_end_threshold\"" > "$1"
+    /usr/bin/chmod 0666 "$2" "$3"
+    /usr/bin/udevadm control --reload-rules
+    /usr/bin/udevadm trigger --subsystem-match=power_supply
+  ' sh "$RULE" "$START" "$END"
+fi
+
+if [ "$(cat "$END")" -ge 100 ]; then
+  start=75; end=80
+else
+  start=0; end=100
+fi
+
+echo "$start" > "$START"
+echo "$end" > "$END"
+notify-send "Modo Casual normie" "${end}%"
