@@ -94,4 +94,28 @@ Proyecto: My TypeScript Library > NixOS Config (thinkpad-x1e2) > system_control.
 §
 Proyecto: My TypeScript Library > Referencias dotfiles-dizzi > Plantillas GitHub (dotfiles-dizzi): **PULL_REQUEST_TEMPLATE.md**: `/home/diego/dotfiles-dizzi/.github/PULL_REQUEST_TEMPLATE.md` — Plantilla QA unificada para PRs (formato unificado front/back); **ISSUE_TEMPLATE/**: `/home/diego/dotfiles-dizzi/.github/ISSUE_TEMPLATE/` — Plantillas de issues
 §
+Proyecto: My TypeScript Library > Diff Approval Workflow (Mandatory):
+
+### Editing Procedure
+For every modification to an existing file:
+
+1. **Inspect**: Read the relevant file and inspect the current Git status and existing changes.
+2. **Propose**: Prepare the exact proposed changes as a unified diff, including the affected hunks. Do not modify the original file yet.
+3. **Explain**: Briefly describe what each hunk changes and why.
+4. **Wait**: Request explicit user approval before applying any modification.
+5. **Apply**: Apply only the approved changes. Do not introduce additional unapproved modifications.
+6. **Verify**: Show the actual final diff and run relevant syntax checks or tests.
+7. **Report**: Clearly distinguish approved changes, additional issues found, and verification results.
+
+### Strict Rules
+- Never present a diff generated after editing as a pre-approval proposal.
+- Never interpret silence or an ambiguous response as approval.
+- Preserve unrelated user changes.
+- Never overwrite or discard existing work.
+- If the actual changes differ from the approved proposal, stop and request approval again.
+- For new files, show the proposed complete content before creating them.
+- For urgent or read-only diagnostic tasks, do not require approval to inspect files or execute safe read-only commands.
+
+**Goal**: Cursor-like workflow: inspect → propose diff → user approval → apply → verify.
+§
 Proyecto: Análisis Comparativas Hardware: Sesión agregada — comparación de costos y beneficios entre Hostinger VPS (KVM 2: 2 vCPU, 8 GB RAM, 100 GB NVMe, 8 TB transferencia/mes, US$8.79/mes intro, US$14.99/mes renovación) vs Obsidian Sync (Standard US$4/mes, 1 GB, 1 mes historial; Plus US$8/mes, 10-100 GB, 12 meses historial) para sincronizar Obsidian mediante Self-hosted LiveSync (CouchDB). Conclusión: VPS conviene si se usa para más cosas; solo para Obsidian, Sync es más barato y menos mantenimiento. Los 8 TB son ancho de banda, no almacenamiento.
