@@ -460,6 +460,66 @@ if gum confirm "¿Instalar ufw (reemplaza firewalld, requiere reboot)?"; then
   echo "  ⚠️  KVM/libvirt puede necesitar excepciones adicionales."
 fi
 
+# =============================================================================
+# Tailscale + Trayscale — VPN mesh y su GUI de escritorio
+# Tailscale ya viene en la imagen base de Bazzite; si faltara se intenta el
+# instalador oficial y, como dnf está bloqueado en Fedora Atomic, se cae a
+# rpm-ostree con el repo oficial (requiere reboot).
+# Trayscale: Flatpak de Flathub (dev.deedles.Trayscale), GUI no oficial de
+# Tailscale. No necesita reboot.
+# =============================================================================
+echo
+echo "== Tailscale + Trayscale =="
+if gum confirm "¿Instalar Tailscale + Trayscale (GUI Flatpak)?"; then
+  if command -v tailscale >/dev/null 2>&1; then
+    echo "  ✓ Tailscale ya está instalado."
+  else
+    echo "  Instalando Tailscale con el instalador oficial…"
+    if ! curl -fsSL https://tailscale.com/install.sh | sh; then
+      echo "  ⚠️  El instalador oficial falló (dnf bloqueado en Bazzite); usando rpm-ostree…"
+      if sudo curl -fsSL -o /etc/yum.repos.d/tailscale.repo \
+        https://pkgs.tailscale.com/stable/fedora/tailscale.repo &&
+        sudo rpm-ostree install --idempotent tailscale; then
+        echo "  ✓ Tailscale añadido a la capa nativa: REQUERIDO reboot."
+      else
+        echo "  ⚠️  Falló rpm-ostree install de Tailscale."
+      fi
+    fi
+  fi
+
+  if systemctl is-enabled tailscaled >/dev/null 2>&1; then
+    echo "  ✓ tailscaled ya está habilitado."
+  else
+    sudo systemctl enable --now tailscaled 2>/dev/null &&
+      echo "  ✓ tailscaled habilitado e iniciado." ||
+      echo "  ⚠️  No se pudo iniciar tailscaled ahora (reinicia si acabas de instalarlo)."
+  fi
+
+  # Trayscale corre como usuario (Flatpak): necesita ser operator del daemon;
+  # sin esto la GUI muestra "profiles access denied".
+  if sudo tailscale set --operator="$USER" 2>/dev/null; then
+    echo "  ✓ $USER configurado como operator de Tailscale (para Trayscale)."
+  else
+    echo "  ⚠️  Configura el operator tras 'sudo tailscale up': sudo tailscale set --operator=$USER"
+  fi
+
+  if command -v flatpak >/dev/null 2>&1; then
+    if flatpak info --system dev.deedles.Trayscale >/dev/null 2>&1 ||
+      flatpak info --user dev.deedles.Trayscale >/dev/null 2>&1; then
+      echo "  ✓ Trayscale ya está instalado."
+    else
+      echo "  Instalando Trayscale (GUI de Tailscale) desde Flathub…"
+      sudo flatpak install --system -y --noninteractive flathub dev.deedles.Trayscale ||
+        flatpak install --user -y --noninteractive flathub dev.deedles.Trayscale ||
+        echo "  ⚠️  No se pudo instalar Trayscale."
+    fi
+  else
+    echo "  ⚠️  flatpak no está disponible; se omite Trayscale."
+  fi
+  echo "  Inicia sesión en tu tailnet con: sudo tailscale up"
+  echo "  Abre la GUI con: trayscale (o 'flatpak run dev.deedles.Trayscale')"
+fi
+
 # Paquetes opcionales (no en Fedora repos; requieren flatpak/brew/directo)
 echo
 echo "== Paquetes opcionales =="

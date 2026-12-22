@@ -307,7 +307,16 @@ pacman -S --noconfirm --needed \
 
 systemctl enable NetworkManager
 systemctl enable dhcpcd
-print_success "NetworkManager habilitado"
+
+# Tailscale — VPN mesh (paquete oficial de Arch). El instalador oficial
+# (curl -fsSL https://tailscale.com/install.sh | sh) termina con
+# `systemctl enable --now tailscaled` y en el chroot no hay systemd vivo,
+# así que aquí solo se instala el paquete y se habilita el servicio para el
+# primer boot; `sudo tailscale up` se ejecuta tras reiniciar. Trayscale
+# (GUI Flatpak) lo instala la fase 2.
+pacman -S --noconfirm --needed tailscale
+systemctl enable tailscaled
+print_success "NetworkManager + Tailscale habilitados"
 echo
 
 # ═══════════════════════════════════════════════════════════

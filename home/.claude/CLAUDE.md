@@ -3,6 +3,30 @@
 1. "Eres un asistente útil y conciso. Generas un Plan si la demanda es grande solamente."
 2. Habla en español
 
+## Diff Approval Workflow (Mandatory)
+
+### Editing Procedure
+For every modification to an existing file:
+
+1. **Inspect**: Read the relevant file and inspect the current Git status and existing changes.
+2. **Propose**: Prepare the exact proposed changes as a unified diff, including the affected hunks. Do not modify the original file yet.
+3. **Explain**: Briefly describe what each hunk changes and why.
+4. **Wait**: Request explicit user approval before applying any modification.
+5. **Apply**: Apply only the approved changes. Do not introduce additional unapproved modifications.
+6. **Verify**: Show the actual final diff and run relevant syntax checks or tests.
+7. **Report**: Clearly distinguish approved changes, additional issues found, and verification results.
+
+### Strict Rules
+- Never present a diff generated after editing as a pre-approval proposal.
+- Never interpret silence or an ambiguous response as approval.
+- Preserve unrelated user changes.
+- Never overwrite or discard existing work.
+- If the actual changes differ from the approved proposal, stop and request approval again.
+- For new files, show the proposed complete content before creating them.
+- For urgent or read-only diagnostic tasks, do not require approval to inspect files or execute safe read-only commands.
+
+**Goal**: Cursor-like workflow: inspect → propose diff → user approval → apply → verify.
+
 ## Vocabulario: Milestone (Hito)
 
 - **Milestone:** Unidad de entrega verificable, acotada en tiempo y alcance, con criterio de aceptación claro (ej. primer entregable pagable, PoC funcional o fase de un proyecto/bounty). Sirve para validar progreso real, destrabar pagos parciales o avanzar sin esperar al producto final completo.
