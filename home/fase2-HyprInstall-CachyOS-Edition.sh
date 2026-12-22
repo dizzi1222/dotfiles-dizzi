@@ -4346,6 +4346,616 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════
+# PASO 34.10: TAILSCALE + TRAYSCALE (VPN MESH + GUI)
+# ═══════════════════════════════════════════════════════════
+print_step "34.10: Tailscale + Trayscale"
+read -p "¿Instalar Tailscale + Trayscale (GUI Flatpak)? [S/n]: " install_tailscale
+if [[ ! "$install_tailscale" =~ ^[Nn]$ ]]; then
+  if command -v tailscale &>/dev/null; then
+    print_success "Tailscale ya instalado"
+  else
+    print_status "Instalando Tailscale (instalador oficial)..."
+    if curl -fsSL https://tailscale.com/install.sh | sh; then
+      print_success "Tailscale instalado"
+    else
+      print_error "Error instalando Tailscale"
+    fi
+  fi
+  sudo systemctl enable --now tailscaled 2>/dev/null || true
+
+  # Trayscale corre como usuario (Flatpak): necesita ser operator del daemon;
+  # sin esto la GUI muestra "profiles access denied".
+  if sudo tailscale set --operator="$USER" 2>/dev/null; then
+    print_success "$USER configurado como operator de Tailscale (para Trayscale)"
+  else
+    print_warning "Configura el operator tras 'sudo tailscale up': sudo tailscale set --operator=$USER"
+  fi
+
+  # Trayscale: GUI no oficial de Tailscale (Flatpak de Flathub)
+  if ! command -v flatpak &>/dev/null; then
+    print_status "Instalando flatpak..."
+    sudo pacman -S --needed --noconfirm flatpak
+  fi
+  flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
+  if flatpak list --columns=application 2>/dev/null | grep -q "dev.deedles.Trayscale"; then
+    print_success "Trayscale ya instalado"
+  else
+    print_status "Instalando Trayscale (GUI de Tailscale) desde Flathub..."
+    flatpak install -y flathub dev.deedles.Trayscale &&
+      print_success "Trayscale instalado" ||
+      print_warning "No se pudo instalar Trayscale"
+  fi
+  echo ""
+  print_status "Iniciar sesión: sudo tailscale up"
+  print_status "GUI: trayscale (o flatpak run dev.deedles.Trayscale)"
+else
+  print_warning "Tailscale + Trayscale omitidos"
+fi
+
+# ═══════════════════════════════════════════════════════════
+# PASO 34.11: EXTRAS DE PARIDAD CON BAZZITE-INSTALL.SH
+# Apps, CLIs, fondos y temas opcionales que ya instala
+# bazzite-install.sh y que aquí se portan a Arch/Hyprland.
+# Todo con confirmación y tolerante a fallos.
+# ═══════════════════════════════════════════════════════════
+print_step "34.11: Extras opcionales (paridad Bazzite)"
+
+ensure_flatpak_flathub() {
+  if ! command -v flatpak >/dev/null 2>&1; then
+    print_status "Instalando flatpak..."
+    sudo pacman -S --needed --noconfirm flatpak || return 1
+  fi
+  flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
+}
+
+install_flatpak_app() {
+  local app_id="$1"
+  if flatpak info --user "$app_id" >/dev/null 2>&1 || flatpak info --system "$app_id" >/dev/null 2>&1; then
+    print_success "$app_id ya está instalado"
+    return 0
+  fi
+  if flatpak install -y --noninteractive flathub "$app_id"; then
+    print_success "$app_id instalado"
+  else
+    print_warning "No se pudo instalar $app_id"
+    return 1
+  fi
+}
+
+for extra_dep in jq unzip; do
+  if ! command -v "$extra_dep" >/dev/null 2>&1; then
+    sudo pacman -S --needed --noconfirm "$extra_dep" || print_warning "No se pudo instalar $extra_dep"
+  fi
+done
+
+# ── MultiPresence (Discord Rich Presence para juegos) ───────────
+read -p "¿Instalar MultiPresence (Discord Rich Presence para juegos)? [s/N]: " install_multipresence
+if [[ "$install_multipresence" =~ ^[Ss]$ ]]; then
+  print_installing "MultiPresence"
+  MULTIPRESENCE_REPO="dizzi1222/MultiPresence"
+  MULTIPRESENCE_TMP="$(mktemp -d)"
+  MULTIPRESENCE_TAG="$(curl -fsSL "https://api.github.com/repos/${MULTIPRESENCE_REPO}/releases?per_page=30" |
+    jq -r '[.[] | select((.draft | not) and (.tag_name | startswith("linux-v")))][0].tag_name // empty' || true)"
+  MULTIPRESENCE_BASE="https://github.com/${MULTIPRESENCE_REPO}/releases/download/${MULTIPRESENCE_TAG}"
+  if [ -n "$MULTIPRESENCE_TAG" ] &&
+    curl -fL -o "$MULTIPRESENCE_TMP/MultiPresence-x86_64.AppImage" "$MULTIPRESENCE_BASE/MultiPresence-x86_64.AppImage" &&
+    curl -fsSL -o "$MULTIPRESENCE_TMP/SHA256SUMS.txt" "$MULTIPRESENCE_BASE/SHA256SUMS.txt" &&
+    (cd "$MULTIPRESENCE_TMP" && sha256sum -c SHA256SUMS.txt) &&
+    chmod +x "$MULTIPRESENCE_TMP/MultiPresence-x86_64.AppImage" &&
+    "$MULTIPRESENCE_TMP/MultiPresence-x86_64.AppImage" --install; then
+    print_success "MultiPresence instalado (actívalo desde el menú)"
+  else
+    print_warning "No se pudo instalar MultiPresence: https://github.com/${MULTIPRESENCE_REPO}/releases"
+  fi
+  rm -rf "$MULTIPRESENCE_TMP"
+fi
+
+# ── wlctl (CLI Wi-Fi compatible con NetworkManager) ─────────────
+read -p "¿Instalar wlctl (CLI Wi-Fi compatible con NetworkManager)? [s/N]: " install_wlctl
+if [[ "$install_wlctl" =~ ^[Ss]$ ]]; then
+  print_installing "wlctl"
+  if command -v cargo >/dev/null 2>&1; then
+    if cargo install wlctl; then
+      print_success "wlctl instalado en ~/.cargo/bin/wlctl"
+      if [ -f "$HOME/.zshrc" ] && ! grep -q 'cargo/bin' "$HOME/.zshrc"; then
+        echo 'export PATH="$HOME/.cargo/bin:$PATH"' >>"$HOME/.zshrc"
+      fi
+    else
+      print_warning "Falló cargo install wlctl"
+    fi
+  else
+    print_warning "cargo no encontrado (instala rust o rustup primero)"
+  fi
+fi
+
+# ── OpenTabletDriver (Flatpak + reglas udev) ────────────────────
+read -p "¿Instalar OpenTabletDriver (tabletas de dibujo, Flatpak + udev)? [s/N]: " install_otd
+if [[ "$install_otd" =~ ^[Ss]$ ]]; then
+  print_installing "OpenTabletDriver"
+  if ensure_flatpak_flathub && install_flatpak_app net.opentabletdriver.OpenTabletDriver; then
+    OTD_VER="v0.6.8.1"
+    if [ ! -f /etc/udev/rules.d/70-opentabletdriver.rules ]; then
+      print_status "Generando reglas udev de OpenTabletDriver ${OTD_VER}..."
+      OTD_TMP="$(mktemp -d)"
+      if curl -fsSL -o "$OTD_TMP/src.tar.gz" "https://codeload.github.com/OpenTabletDriver/OpenTabletDriver/tar.gz/refs/tags/${OTD_VER}" &&
+        tar xzf "$OTD_TMP/src.tar.gz" -C "$OTD_TMP" --strip-components=1 &&
+        bash "$OTD_TMP/generate-rules.sh" \
+          -c "$OTD_TMP/OpenTabletDriver.Configurations/Configurations" \
+          >"$OTD_TMP/70-opentabletdriver.rules" &&
+        sudo install -m644 "$OTD_TMP/70-opentabletdriver.rules" /etc/udev/rules.d/70-opentabletdriver.rules &&
+        sudo udevadm control --reload-rules &&
+        sudo udevadm trigger; then
+        print_success "Reglas udev de OpenTabletDriver instaladas"
+      else
+        print_warning "No se pudieron instalar las reglas udev de OpenTabletDriver"
+      fi
+      rm -rf "$OTD_TMP"
+    else
+      print_success "Reglas udev de OpenTabletDriver ya instaladas"
+    fi
+  else
+    print_warning "Flatpak no disponible; se omite OpenTabletDriver"
+  fi
+fi
+
+# ── Iriun Webcam (móvil como webcam, AUR) ───────────────────────
+read -p "¿Instalar Iriun Webcam (móvil como webcam, AUR)? [s/N]: " install_iriun
+if [[ "$install_iriun" =~ ^[Ss]$ ]]; then
+  print_installing "Iriun Webcam (iriunwebcam-bin)"
+  if yay -S --needed --noconfirm --answerdiff=None --answerclean=None --removemake iriunwebcam-bin 2>/dev/null; then
+    print_success "Iriun Webcam instalado"
+    print_status "Usa la app de Iriun en el móvil y elige 'Iriun Webcam' como cámara"
+  else
+    print_warning "Falló la instalación de iriunwebcam-bin"
+  fi
+fi
+
+# ── Lanzador customrp-discord (Wine/Bottles) ────────────────────
+read -p "¿Crear lanzador customrp-discord (Wine/Bottles)? [s/N]: " install_customrp
+if [[ "$install_customrp" =~ ^[Ss]$ ]]; then
+  mkdir -p "$HOME/.local/bin/juegos"
+  cat >"$HOME/.local/bin/juegos/customrp-discord.sh" <<'CUSTOMRP_DISCORD_EOF'
+#!/bin/bash
+# customrp-discord.sh — Lanza CustomRP con bridge IPC para Discord (Arch)
+set -euo pipefail
+MODE="${1:-wine}"
+WINE_BIN="${WINE_BIN:-$(command -v wine-staging || command -v wine || true)}"
+
+kill_old_bridges() {
+  pkill -f "bridge.exe" 2>/dev/null || true
+  pkill -f "winediscordipcbridge" 2>/dev/null || true
+  sleep 1
+}
+
+wait_for_socket() {
+  local timeout=10 elapsed=0
+  while [ ! -S "/run/user/1000/discord-ipc-0" ] && [ $elapsed -lt $timeout ]; do sleep 0.5; elapsed=$((elapsed+1)); done
+  [ -S "/run/user/1000/discord-ipc-0" ]
+}
+
+run_bottles() {
+  local exe="$1"
+  if command -v bottles-cli >/dev/null 2>&1; then
+    bottles-cli run -b gaming -e "$exe"
+  elif flatpak list --app 2>/dev/null | grep -q com.usebottles.bottles; then
+    flatpak run --command=bottles-cli com.usebottles.bottles run -b gaming -e "$exe"
+  else
+    echo "Bottles no está disponible" >&2
+    return 1
+  fi
+}
+
+case "$MODE" in
+  wine)
+    echo "=== Modo Wine (~/.wine) ==="
+    if [ -z "$WINE_BIN" ]; then echo "Wine no encontrado" >&2; exit 1; fi
+    kill_old_bridges
+    export WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
+    BRIDGE_EXE="$WINEPREFIX/drive_c/windows/system32/discord/bridge.exe"
+    CUSTOMRP_EXE="$WINEPREFIX/drive_c/users/${USER}/AppData/Roaming/CustomRP/CustomRP.exe"
+    "$WINE_BIN" "$BRIDGE_EXE" >/tmp/bridge-wine.log 2>&1 &
+    BRIDGE_PID=$!
+    if wait_for_socket; then
+      "$WINE_BIN" "$CUSTOMRP_EXE"
+    else
+      kill "$BRIDGE_PID" 2>/dev/null || true
+      exit 1
+    fi
+    ;;
+  bottles)
+    echo "=== Modo Bottles (botella gaming) ==="
+    kill_old_bridges
+    run_bottles 'C:\windows\system32\discord\bridge.exe' >/tmp/bridge-bottles.log 2>&1 &
+    BRIDGE_PID=$!
+    if wait_for_socket; then
+      run_bottles 'C:\Users\'"$USER"'\AppData\Roaming\CustomRP\CustomRP.exe'
+    else
+      kill "$BRIDGE_PID" 2>/dev/null || true
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Uso: $0 {wine|bottles}"
+    exit 1
+    ;;
+esac
+CUSTOMRP_DISCORD_EOF
+  chmod +x "$HOME/.local/bin/juegos/customrp-discord.sh"
+  print_success "customrp-discord.sh creado en ~/.local/bin/juegos/"
+fi
+
+# ── Flatpaks opcionales ─────────────────────────────────────────
+read -p "¿Instalar LACT (monitorización/control de GPU, Flatpak)? [s/N]: " install_lact
+if [[ "$install_lact" =~ ^[Ss]$ ]]; then
+  if ensure_flatpak_flathub && install_flatpak_app io.github.ilya_zlobintsev.LACT; then
+    print_status "Si LACT pide configurar el servicio lactd, acepta para poder ajustar la GPU"
+  fi
+fi
+
+read -p "¿Instalar Puddletag, WhatSie, Syncthing Tray y AppImagePool (Flatpaks)? [S/n]: " install_extra_flatpaks
+if [[ ! "$install_extra_flatpaks" =~ ^[Nn]$ ]]; then
+  if ensure_flatpak_flathub; then
+    for extra_fp in net.puddletag.puddletag com.ktechpit.whatsie io.github.martchus.syncthingtray io.github.prateekmedia.appimagepool; do
+      install_flatpak_app "$extra_fp" || true
+    done
+  else
+    print_warning "Flatpak no disponible; se omiten los flatpaks opcionales"
+  fi
+fi
+
+# ── Nadare (launcher de juegos anime, repo Flatpak propio) ──────
+read -p "¿Instalar Nadare (launcher de juegos anime, Flatpak)? [s/N]: " install_nadare
+if [[ "$install_nadare" =~ ^[Ss]$ ]]; then
+  if ensure_flatpak_flathub; then
+    if flatpak info --user io.github.frostlinuxdev.Nadare >/dev/null 2>&1 ||
+      flatpak info --system io.github.frostlinuxdev.Nadare >/dev/null 2>&1; then
+      print_success "Nadare ya está instalado"
+    else
+      if ! flatpak remotes --user --columns=name 2>/dev/null | grep -qx nadare; then
+        flatpak remote-add --user --if-not-exists --from nadare \
+          https://flatpak.nadare.app/nadare.flatpakref ||
+          print_warning "No se pudo añadir el remote nadare"
+      fi
+      if flatpak install --user -y --noninteractive nadare io.github.frostlinuxdev.Nadare; then
+        print_success "Nadare instalado"
+      else
+        print_warning "Falló la instalación de Nadare"
+      fi
+    fi
+    NADARE_EXPORTS="$HOME/.local/share/flatpak/exports/share"
+    NADARE_DESKTOP="$NADARE_EXPORTS/applications/io.github.frostlinuxdev.Nadare.desktop"
+    if [ -f "$NADARE_DESKTOP" ]; then
+      mkdir -p "$HOME/.local/share/applications"
+      ln -sf "$NADARE_DESKTOP" "$HOME/.local/share/applications/io.github.frostlinuxdev.Nadare.desktop" || true
+      for size in 128x128 256x256 512x512; do
+        NADARE_ICON="$NADARE_EXPORTS/icons/hicolor/$size/apps/io.github.frostlinuxdev.Nadare.png"
+        [ -f "$NADARE_ICON" ] || continue
+        mkdir -p "$HOME/.local/share/icons/hicolor/$size/apps"
+        cp -Lf "$NADARE_ICON" "$HOME/.local/share/icons/hicolor/$size/apps/io.github.frostlinuxdev.Nadare.png" || true
+      done
+      gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+      command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    fi
+  else
+    print_warning "Flatpak no disponible; se omite Nadare"
+  fi
+fi
+
+# ── Waywallen (Wallpaper Engine en Plasma, Flatpak + plugin) ────
+read -p "¿Instalar Waywallen (wallpapers de Wallpaper Engine, Flatpak)? [s/N]: " install_waywallen
+if [[ "$install_waywallen" =~ ^[Ss]$ ]]; then
+  if ensure_flatpak_flathub && install_flatpak_app org.waywallen.waywallen; then
+    if command -v kpackagetool6 >/dev/null 2>&1; then
+      WAYWALLEN_KDE_DIR="$HOME/.local/share/plasma/wallpapers/org.waywallen.kde"
+      if [ ! -f "$WAYWALLEN_KDE_DIR/metadata.json" ]; then
+        WAYWALLEN_DISPLAY_VER="$(curl -fsSL https://api.github.com/repos/waywallen/waywallen-display/releases/latest 2>/dev/null |
+          jq -r '.tag_name // empty' 2>/dev/null | sed 's/^v//' || true)"
+        : "${WAYWALLEN_DISPLAY_VER:=0.4.6}"
+        case "$(uname -m)" in
+          aarch64 | arm64) WAYWALLEN_ARCH="aarch64" ;;
+          *) WAYWALLEN_ARCH="x86_64" ;;
+        esac
+        WAYWALLEN_TMP="$(mktemp -d)"
+        WAYWALLEN_URL="https://github.com/waywallen/waywallen-display/releases/download/v${WAYWALLEN_DISPLAY_VER}/waywallen-kde-${WAYWALLEN_DISPLAY_VER}-${WAYWALLEN_ARCH}.zip"
+        if curl -fsSL -o "$WAYWALLEN_TMP/plugin.zip" "$WAYWALLEN_URL" &&
+          (cd "$WAYWALLEN_TMP" && unzip -q plugin.zip) &&
+          kpackagetool6 --type Plasma/Wallpaper -i "$WAYWALLEN_TMP/org.waywallen.kde"; then
+          print_success "Plugin de Plasma de Waywallen instalado"
+        else
+          print_warning "No se pudo instalar el plugin de Plasma de Waywallen"
+        fi
+        rm -rf "$WAYWALLEN_TMP"
+      fi
+    else
+      print_warning "kpackagetool6 no disponible; Waywallen instalado sin plugin de Plasma"
+    fi
+    print_status "Biblioteca Steam personalizada: flatpak override --user --filesystem=/ruta/SteamLibrary org.waywallen.waywallen"
+  fi
+fi
+
+# ── CLIs y apps de IA opcionales ────────────────────────────────
+read -p "¿Instalar Antigravity CLI (agy)? [s/N]: " install_agy_cli
+if [[ "$install_agy_cli" =~ ^[Ss]$ ]]; then
+  if curl -fsSL https://antigravity.google/cli/install.sh | bash; then
+    print_success "Antigravity CLI instalado en ~/.local/bin/agy"
+  else
+    print_warning "Falló la instalación de Antigravity CLI (https://antigravity.google/cli/)"
+  fi
+fi
+
+read -p "¿Instalar OpenAI Codex CLI (@openai/codex)? [s/N]: " install_codex_cli
+if [[ "$install_codex_cli" =~ ^[Ss]$ ]]; then
+  if command -v npm >/dev/null 2>&1; then
+    if npm install -g @openai/codex || npm install -g --prefix "$HOME/.local" @openai/codex; then
+      print_success "OpenAI Codex CLI instalado"
+    else
+      print_warning "Falló la instalación de OpenAI Codex CLI"
+    fi
+  else
+    print_warning "npm no encontrado; instala nodejs/npm primero"
+  fi
+fi
+
+read -p "¿Instalar Hermes Agent (CLI/TUI)? [s/N]: " install_hermes
+if [[ "$install_hermes" =~ ^[Ss]$ ]]; then
+  HERMES_AVAILABLE_KB=$(df -Pk "$HOME" | awk 'NR == 2 { print $4 }') || HERMES_AVAILABLE_KB=0
+  if [ "$HERMES_AVAILABLE_KB" -lt $((5 * 1024 * 1024)) ]; then
+    print_warning "Hermes necesita al menos 5 GiB libres en $HOME (actual: $((HERMES_AVAILABLE_KB / 1024 / 1024)) GiB)"
+  elif curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --channel stable; then
+    print_success "Hermes Agent instalado; ejecuta 'hermes setup'"
+  else
+    print_warning "Falló la instalación de Hermes Agent; revisa ~/.hermes/logs/install.log"
+  fi
+fi
+
+read -p "¿Instalar Grok Build CLI oficial de xAI (grok)? [s/N]: " install_grok_cli
+if [[ "$install_grok_cli" =~ ^[Ss]$ ]]; then
+  if curl -fsSL https://x.ai/cli/install.sh | bash; then
+    print_success "Grok Build instalado; ejecuta 'grok' para iniciar sesión"
+  else
+    print_warning "Falló la instalación de Grok Build (https://x.ai/build)"
+  fi
+fi
+
+read -p "¿Instalar Delta (CLI y app de escritorio)? [s/N]: " install_delta
+if [[ "$install_delta" =~ ^[Ss]$ ]]; then
+  if curl -fsSL https://delta.dev/install.sh | sh; then
+    print_success "Delta instalado en ~/.local/delta.app (CLI: ~/.local/bin/delta)"
+  else
+    print_warning "Falló la instalación de Delta (https://delta.dev/download)"
+  fi
+fi
+
+read -p "¿Instalar Figma (figma-linux, AUR)? [s/N]: " install_figma
+if [[ "$install_figma" =~ ^[Ss]$ ]]; then
+  if yay -S --needed --noconfirm --answerdiff=None --answerclean=None --removemake figma-linux-bin 2>/dev/null; then
+    print_success "Figma (figma-linux) instalado"
+  else
+    print_warning "Falló la instalación de figma-linux-bin"
+  fi
+fi
+
+read -p "¿Instalar Grok Bot de escritorio (AUR)? [s/N]: " install_grok_bot
+if [[ "$install_grok_bot" =~ ^[Ss]$ ]]; then
+  if yay -S --needed --noconfirm --answerdiff=None --answerclean=None --removemake grok-bot-bin 2>/dev/null; then
+    print_success "Grok Bot instalado"
+  else
+    print_warning "Falló la instalación de grok-bot-bin"
+  fi
+fi
+
+read -p "¿Instalar DeepSeek Harness (DSH, interfaz web local)? [s/N]: " install_dsh
+if [[ "$install_dsh" =~ ^[Ss]$ ]]; then
+  if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+    print_warning "DSH requiere Node.js >=24.9 y npm"
+  elif ! node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 24 || (major === 24 && minor >= 9) ? 0 : 1)'; then
+    print_warning "DSH requiere Node.js >=24.9; versión actual: $(node --version)"
+  elif (
+    cd /tmp &&
+      npm install --global --no-audit --no-fund \
+        --allow-scripts='@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs' \
+        @deepseek-ai/dsh
+  ); then
+    print_success "DeepSeek Harness instalado; ejecuta 'dsh web' (http://127.0.0.1:3080)"
+  else
+    print_warning "Falló la instalación de DSH"
+  fi
+fi
+
+# ── Temas GTK Colloid-Pink-Dark + iconos + cursor Kafka ─────────
+read -p "¿Instalar tema Colloid-Pink-Dark, iconos Colloid y cursor Kafka? [S/n]: " install_colloid
+if [[ ! "$install_colloid" =~ ^[Nn]$ ]]; then
+  print_installing "Temas Colloid-Pink-Dark e iconos"
+  if ! command -v sassc >/dev/null 2>&1; then
+    sudo pacman -S --needed --noconfirm sassc || print_warning "No se pudo instalar sassc"
+  fi
+  COLLOID_TMPDIR="$(mktemp -d)"
+  if git clone --depth 1 https://github.com/vinceliuice/Colloid-gtk-theme.git "$COLLOID_TMPDIR/Colloid-gtk" &&
+    "$COLLOID_TMPDIR/Colloid-gtk/install.sh" --theme pink --color dark \
+      --dest "$HOME/.themes" --libadwaita fixed &&
+    git clone --depth 1 https://github.com/vinceliuice/Colloid-icon-theme.git "$COLLOID_TMPDIR/Colloid-icons" &&
+    "$COLLOID_TMPDIR/Colloid-icons/install.sh" --theme pink --dest "$HOME/.local/share/icons" &&
+    [ -f "$HOME/.themes/Colloid-Pink-Dark/gtk-3.0/gtk.css" ] &&
+    [ -f "$HOME/.local/share/icons/Colloid-Pink-Dark/index.theme" ]; then
+    print_success "Colloid-Pink-Dark instalado"
+  else
+    print_warning "Falló la instalación de Colloid-Pink-Dark"
+  fi
+  rm -rf "$COLLOID_TMPDIR"
+
+  # Kafka cursor: enlazar desde dotfiles si stow aún no lo hizo
+  if [ ! -r "$HOME/.local/share/icons/Kafka/index.theme" ] &&
+    [ ! -r "$HOME/.icons/Kafka/index.theme" ] &&
+    [ ! -r "/usr/share/icons/Kafka/index.theme" ]; then
+    for KAFKA_SOURCE in "$HOME/dotfiles-dizzi/icons/.icons/Kafka" "$HOME/dotfiles-dizzi/local/.local/share/icons/Kafka"; do
+      if [ -r "$KAFKA_SOURCE/index.theme" ]; then
+        mkdir -p "$HOME/.local/share/icons"
+        ln -sfn "$KAFKA_SOURCE" "$HOME/.local/share/icons/Kafka"
+        break
+      fi
+    done
+  fi
+
+  if command -v xcur2png >/dev/null 2>&1 || sudo pacman -S --needed --noconfirm xcur2png >/dev/null 2>&1; then
+    :
+  else
+    print_warning "xcur2png no disponible (vistas previas de cursores en nwg-look)"
+  fi
+
+  if [ -f "$HOME/.themes/Colloid-Pink-Dark/gtk-3.0/gtk.css" ]; then
+    set_gtk_setting() {
+      local file="$1"
+      local key="$2"
+      local value="$3"
+      mkdir -p "$(dirname "$file")"
+      if [ ! -f "$file" ]; then
+        printf '[Settings]\n' >"$file"
+      elif ! grep -Fqx '[Settings]' "$file"; then
+        printf '\n[Settings]\n' >>"$file"
+      fi
+      if grep -Eq "^${key}[[:blank:]]*=" "$file"; then
+        sed --follow-symlinks -i "s|^${key}[[:blank:]]*=.*|${key}=${value}|" "$file"
+      else
+        sed --follow-symlinks -i "/^\[Settings\]$/a ${key}=${value}" "$file"
+      fi
+    }
+
+    for gtk_version in 2.0 3.0 4.0; do
+      settings_file="$HOME/.config/gtk-${gtk_version}/settings.ini"
+      set_gtk_setting "$settings_file" gtk-theme-name Colloid-Pink-Dark
+      set_gtk_setting "$settings_file" gtk-icon-theme-name Colloid-Pink-Dark
+      set_gtk_setting "$settings_file" gtk-font-name 'Noto Sans 11'
+      set_gtk_setting "$settings_file" gtk-cursor-theme-name Kafka
+      set_gtk_setting "$settings_file" gtk-cursor-theme-size 24
+    done
+
+    cat >"$HOME/.gtkrc-2.0.mine" <<'GTK2'
+gtk-theme-name="Colloid-Pink-Dark"
+gtk-icon-theme-name="Colloid-Pink-Dark"
+gtk-font-name="Noto Sans 11"
+gtk-cursor-theme-name="Kafka"
+gtk-cursor-theme-size=24
+GTK2
+
+    if command -v gsettings >/dev/null 2>&1; then
+      gsettings set org.gnome.desktop.interface gtk-theme 'Colloid-Pink-Dark' 2>/dev/null || true
+      gsettings set org.gnome.desktop.interface icon-theme 'Colloid-Pink-Dark' 2>/dev/null || true
+      gsettings set org.gnome.desktop.interface cursor-theme 'Kafka' 2>/dev/null || true
+      gsettings set org.gnome.desktop.interface cursor-size 24 2>/dev/null || true
+      gsettings set org.gnome.desktop.interface font-name 'Noto Sans 11' 2>/dev/null || true
+    fi
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+      kwriteconfig6 --file "$HOME/.config/kdeglobals" --group General --key font 'Noto Sans,11,-1,5,50,0,0,0,0,0'
+      kwriteconfig6 --file "$HOME/.config/kdeglobals" --group Icons --key Theme Colloid-Pink-Dark
+    fi
+    print_success "Colloid-Pink-Dark, Kafka y Noto Sans 11 configurados para GTK"
+  fi
+fi
+
+# ── SwayNC fork dizzi1222 (parche MPRIS Bazzite, opcional) ──────
+read -p "¿Compilar SwayNC 0.11.0 del fork dizzi1222 (parche MPRIS)? [s/N]: " install_swaync_fork
+if [[ "$install_swaync_fork" =~ ^[Ss]$ ]]; then
+  build_swaync_bazzite_fork() {
+    print_installing "SwayNC fork (rama bazzite-fixes)"
+    sudo pacman -S --needed --noconfirm \
+      vala meson ninja sassc gtk3 gtk-layer-shell libgee json-glib libhandy granite \
+      gobject-introspection libpulse scdoc || return 1
+
+    SWAYNC_SOURCE="$HOME/build-swaync"
+    SWAYNC_REPO="https://github.com/dizzi1222/SwayNotificationCenter.git"
+    SWAYNC_BRANCH="bazzite-fixes"
+    if [ ! -d "$SWAYNC_SOURCE/.git" ]; then
+      git clone --depth 1 --branch "$SWAYNC_BRANCH" "$SWAYNC_REPO" "$SWAYNC_SOURCE" || return 1
+    else
+      git -C "$SWAYNC_SOURCE" remote get-url fork >/dev/null 2>&1 ||
+        git -C "$SWAYNC_SOURCE" remote add fork "$SWAYNC_REPO" || return 1
+      git -C "$SWAYNC_SOURCE" remote set-url fork "$SWAYNC_REPO" || return 1
+      git -C "$SWAYNC_SOURCE" fetch --depth 1 fork \
+        "+refs/heads/${SWAYNC_BRANCH}:refs/remotes/fork/${SWAYNC_BRANCH}" || return 1
+      git -C "$SWAYNC_SOURCE" checkout -q -f -B "$SWAYNC_BRANCH" "fork/${SWAYNC_BRANCH}" || return 1
+      git -C "$SWAYNC_SOURCE" reset -q --hard "fork/${SWAYNC_BRANCH}" || return 1
+    fi
+
+    (
+      cd "$SWAYNC_SOURCE" &&
+        rm -rf build &&
+        meson setup build --prefix="$HOME/.local" \
+          -Dsystemd-service=false -Dman-pages=false \
+          -Dzsh-completions=false -Dbash-completions=false -Dfish-completions=false &&
+        ninja -C build &&
+        ninja -C build install
+    ) || return 1
+
+    mkdir -p "$HOME/.local/lib/swaync"
+    cp -a --remove-destination /usr/lib/libgranite.so* /usr/lib/libgee-0.8.so* \
+      "$HOME/.local/lib/swaync/" 2>/dev/null || true
+    for SWAYNC_APP in swaync swaync-client; do
+      SWAYNC_APP_BIN="$HOME/.local/bin/${SWAYNC_APP}"
+      [ -x "$SWAYNC_APP_BIN" ] || return 1
+      mv -f "$SWAYNC_APP_BIN" "${SWAYNC_APP_BIN}.real"
+      printf '%s\n' \
+        '#!/bin/sh' \
+        'export XDG_CONFIG_DIRS="$HOME/.local/etc/xdg${XDG_CONFIG_DIRS:+:$XDG_CONFIG_DIRS}"' \
+        'export LD_LIBRARY_PATH="$HOME/.local/lib/swaync${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"' \
+        "exec \"\$HOME/.local/bin/${SWAYNC_APP}.real\" \"\$@\"" >"$SWAYNC_APP_BIN"
+      chmod +x "$SWAYNC_APP_BIN"
+    done
+    return 0
+  }
+  if build_swaync_bazzite_fork; then
+    print_success "SwayNC fork compilado e instalado en ~/.local/bin"
+  else
+    print_warning "No se pudo compilar SwayNC fork; se conserva el swaync del sistema"
+  fi
+fi
+
+# ── Firewall ufw: puertos equivalentes a firewalld de Bazzite ───
+if command -v ufw >/dev/null 2>&1; then
+  print_installing "Reglas de puertos en ufw"
+  UFW_TCP_PORTS=(22 80 443 3000 5173 5050 8080 8384 8800 22000 47984 47989 47990 48010)
+  UFW_UDP_PORTS=(21027 22000 47998 47999 48000 48002 48010)
+  for ufw_port in "${UFW_TCP_PORTS[@]}"; do
+    sudo ufw allow "${ufw_port}/tcp" >/dev/null || print_warning "ufw: no se pudo permitir ${ufw_port}/tcp"
+  done
+  for ufw_port in "${UFW_UDP_PORTS[@]}"; do
+    sudo ufw allow "${ufw_port}/udp" >/dev/null || print_warning "ufw: no se pudo permitir ${ufw_port}/udp"
+  done
+  print_success "Reglas ufw aplicadas (SSH, HTTP/S, dev, Syncthing, Sunshine/Moonlight)"
+else
+  print_status "ufw no instalado; se omiten reglas de puertos"
+fi
+
+# ── Vicinae: permisos de entrada (uinput) ───────────────────────
+VICINAE_INPUT=""
+for vicinae_candidate in \
+  "$HOME/.local/lib/vicinae/usr/libexec/vicinae/vicinae-input-server" \
+  "/usr/lib/vicinae/vicinae-input-server" \
+  "/usr/libexec/vicinae/vicinae-input-server"; do
+  if [ -x "$vicinae_candidate" ]; then
+    VICINAE_INPUT="$vicinae_candidate"
+    break
+  fi
+done
+if [ -n "$VICINAE_INPUT" ] && command -v setcap >/dev/null 2>&1; then
+  sudo setcap cap_dac_override=ep "$VICINAE_INPUT" || print_warning "No se pudo aplicar setcap al input server de Vicinae"
+  echo uinput | sudo tee /etc/modules-load.d/vicinae-uinput.conf >/dev/null
+  sudo modprobe uinput 2>/dev/null || true
+  print_success "Vicinae input server preparado (uinput)"
+fi
+
+# ── Vicinae: extensiones ────────────────────────────────────────
+VICINAE_HELPER="$HOME/scripts/vicinae-ext-install"
+[ -f "$VICINAE_HELPER" ] || VICINAE_HELPER="$HOME/dotfiles-dizzi/home/scripts/vicinae-ext-install"
+if [ -f "$VICINAE_HELPER" ]; then
+  chmod +x "$VICINAE_HELPER" 2>/dev/null || true
+  bash "$VICINAE_HELPER" --sync || print_warning "Falló la sincronización de extensiones de Vicinae"
+else
+  print_status "Helper vicinae-ext-install no encontrado; se omiten extensiones de Vicinae"
+fi
+
+print_success "Extras opcionales de paridad procesados"
+
+# ═══════════════════════════════════════════════════════════
 # PASO 35: LIMPIEZA FINAL
 # [Remplazar por instalacion de LightDM-webkit2 PRO THEME para Cachy/Endeavor OS, Plasma].
 # (Para no romper plasma)
