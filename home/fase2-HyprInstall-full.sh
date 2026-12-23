@@ -48,6 +48,18 @@ function print_error() { echo -e "${RED}[✗]${NC} $1"; }
 function print_warning() { echo -e "${YELLOW}[⚠]${NC} $1"; }
 function print_installing() { echo -e "${CYAN}[↓]${NC} Instalando: ${BOLD}$1${NC}"; }
 
+# Helper WebView2 para prefijos Proton (ver .github/WEBVIEW2-PROTONTRICKS.md)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$SCRIPT_DIR/scripts/lib/webview2.sh" ]; then
+  # shellcheck source=scripts/lib/webview2.sh
+  source "$SCRIPT_DIR/scripts/lib/webview2.sh"
+elif [ -f "$HOME/dotfiles-dizzi/home/scripts/lib/webview2.sh" ]; then
+  # shellcheck source=home/scripts/lib/webview2.sh
+  source "$HOME/dotfiles-dizzi/home/scripts/lib/webview2.sh"
+else
+  echo "  ⚠️  No se encontró scripts/lib/webview2.sh; helper WebView2 no disponible." >&2
+fi
+
 # ═══════════════════════════════════════════════════════════
 # VERIFICACIONES
 # ═══════════════════════════════════════════════════════════
@@ -379,7 +391,7 @@ echo
 echo -e "${BOLD}${GREEN}Categoría 1: Plataformas Base${NC} (~2GB)"
 echo -e "  ${MAGENTA}•${NC} Steam"
 echo -e "  ${MAGENTA}•${NC} Lutris"
-echo -e "  ${MAGENTA}•${NC} Wine-staging + Winetricks"
+echo -e "  ${MAGENTA}•${NC} Wine-staging + Winetricks + Protontricks"
 echo -e "  ${MAGENTA}•${NC} GameMode"
 echo -e "  ${MAGENTA}•${NC} Bottles para Juegos [Wine-GE]"
 echo -e "  ${MAGENTA}•${NC} Geforce Experience, Infinitty, Now"
@@ -417,6 +429,11 @@ if [[ ! "$install_base" =~ ^[Nn]$ ]]; then
   sudo pacman -S --needed --noconfirm \
     gamescope steam lutris wine-staging winetricks \
     gamemode lib32-gamemode && sudo usermod -aG gamemode $(whoami)
+
+  print_installing "Protontricks (WebView2/registro en prefijos Proton)"
+  yay -S --needed --noconfirm --answerdiff=None --answerclean=None --removemake \
+    protontricks 2>/dev/null || print_warning "Protontricks falló (instalar después con: yay -S protontricks)"
+  print_status "WebView2 (opcional, Epic Seven/STOVE): source ~/scripts/lib/webview2.sh && install_webview2_prefix 5019180"
 
   print_installing "Geforce Experience"
   yay -S --needed --noconfirm --answerdiff=None --answerclean=None --removemake \
