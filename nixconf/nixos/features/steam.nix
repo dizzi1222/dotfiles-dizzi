@@ -59,6 +59,11 @@
 
     # Misc gaming
     protontricks
+
+    # WuWa (local/.local/bin/juegos/wuwa.sh): recoloca ventanas fuera de
+    # pantalla y calcula el ancho de escritorio; útiles también en XWayland.
+    wmctrl
+    xrandr
   ];
 
   # ── Gamemode ───────────────────────────────────────────────

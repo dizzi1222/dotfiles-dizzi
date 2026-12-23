@@ -155,6 +155,7 @@ in
 
     # VPN
     proton-vpn
+    trayscale # GUI de Tailscale (paridad con instaladores Bazzite/Arch)
 
     # YouTube Music desktop (pear-desktop renombrado a YouTube Music)
     pearDesktopPkg

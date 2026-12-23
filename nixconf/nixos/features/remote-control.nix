@@ -115,8 +115,8 @@
 
   # ── Tailscale (red remota) ─────────────────────────────────
   # Parte del flujo "inmune a la distancia" (el objetivo de T1 lo cita).
-  # Descomenta si quieres acceso remoto vía Tailnet.
-  # services.tailscale.enable = true;
+  # Paridad con el instalador de Bazzite/Arch/CachyOS (Tailscale + Trayscale).
+  services.tailscale.enable = true;
 
   # ── Shutdown: matar rclone/FUSE antes de desmontar ─────────
   # El hook systemd-sleep 90-rclone.sh solo corre al dormir/hibernar;

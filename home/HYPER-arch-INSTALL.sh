@@ -66,6 +66,10 @@ sleep 2
 # 0. INSTALAR PAQUETES BASE CRÍTICOS PRIMERO
 # ═══════════════════════════════════════════════════════════
 print_status "Instalando paquetes base del sistema..."
+# Multilib + cargadores Vulkan para Proton/Steam (los drivers GPU los instala Fase 2)
+if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+  sed -i '/\[multilib\]/,/Include/s/^#//' /etc/pacman.conf
+fi
 pacman -Sy --noconfirm --needed \
   base base-devel \
   linux linux-firmware linux-headers \
@@ -74,6 +78,7 @@ pacman -Sy --noconfirm --needed \
   dhcpcd networkmanager iwd \
   nano vim \
   git curl wget \
+  vulkan-icd-loader lib32-vulkan-icd-loader \
   unzip zip \
   bash-completion \
   sudo \
