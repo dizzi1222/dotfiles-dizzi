@@ -4,7 +4,7 @@
 # ================================================================================
 
 SAVE_BRANCH="main"
-SAVE_COMMIT="a46b561e" # se resuelve dinámicamente en resolve_save_commit
+SAVE_COMMIT="7c9d62da" # se resuelve dinámicamente en resolve_save_commit
 # NixOS last commit: 977d536a
 # CachyOS was the last savepoint commit: 6998fed
 SAVE_MSG="

@@ -13,6 +13,18 @@ fi
 
 unset SUDO_ASKPASS SSH_ASKPASS
 
+# Helper WebView2 para prefijos Proton (ver .github/WEBVIEW2-PROTONTRICKS.md)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$SCRIPT_DIR/scripts/lib/webview2.sh" ]; then
+  # shellcheck source=scripts/lib/webview2.sh
+  source "$SCRIPT_DIR/scripts/lib/webview2.sh"
+elif [ -f "$HOME/dotfiles-dizzi/home/scripts/lib/webview2.sh" ]; then
+  # shellcheck source=home/scripts/lib/webview2.sh
+  source "$HOME/dotfiles-dizzi/home/scripts/lib/webview2.sh"
+else
+  echo "  ⚠️  No se encontró scripts/lib/webview2.sh; helper WebView2 no disponible." >&2
+fi
+
 echo "== Bazzite: preparando permisos =="
 sudo -v
 
@@ -733,6 +745,40 @@ if command -v flatpak >/dev/null 2>&1; then
       echo "  ✓ $app_id ya está instalado en Flatpak del sistema."
     fi
   done
+
+  # ===========================================================================
+  # Protontricks + WebView2 (prefijos Proton) — ver .github/WEBVIEW2-PROTONTRICKS.md
+  #
+  # Protontricks >= 1.15.1 evita FileNotFoundError al leer appinfo.vdf con la
+  # caché dividida de Steam. El override da acceso a ~/Descargas para ejecutar
+  # el instalador de WebView2 dentro del prefijo de Epic Seven / STOVE.
+  # ===========================================================================
+  if gum confirm "¿Instalar/actualizar Protontricks (Flatpak) para prefijos Proton?"; then
+    if flatpak info --system com.github.Matoking.protontricks >/dev/null 2>&1; then
+      echo "  Actualizando Protontricks (Flatpak system)…"
+      sudo flatpak update --system -y --noninteractive com.github.Matoking.protontricks ||
+        echo "  ⚠️  No se pudo actualizar Protontricks (Flatpak system)."
+    elif flatpak info --user com.github.Matoking.protontricks >/dev/null 2>&1; then
+      echo "  Actualizando Protontricks (Flatpak user)…"
+      flatpak update --user -y --noninteractive com.github.Matoking.protontricks ||
+        echo "  ⚠️  No se pudo actualizar Protontricks (Flatpak user)."
+    else
+      echo "  Instalando Protontricks (Flatpak system)…"
+      sudo flatpak install --system -y --noninteractive flathub com.github.Matoking.protontricks ||
+        echo "  ⚠️  No se pudo instalar Protontricks (Flatpak)."
+    fi
+    if flatpak override --user --filesystem=home com.github.Matoking.protontricks; then
+      echo "  ✓ Protontricks listo y con acceso a $HOME."
+    else
+      echo "  ⚠️  No se pudo aplicar flatpak override --user --filesystem=home."
+    fi
+
+    if declare -F install_webview2_prefix >/dev/null 2>&1 &&
+      gum confirm "¿Instalar WebView2 en el prefijo de Epic Seven / STOVE (5019180)?"; then
+      install_webview2_prefix 5019180 ||
+        echo "  ⚠️  WebView2 no quedó instalado; ver .github/WEBVIEW2-PROTONTRICKS.md."
+    fi
+  fi
 
   # ===========================================================================
   # Sunshine (host de Moonlight) — post-instalación en KDE Wayland

@@ -25,9 +25,8 @@ PROTON="$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-19-x86_64/prot
 # Fix launcher (linux-game-fixes)
 WUWA_FIX_DIR="/home/diego/.local/share/linux-game-fixes/wuthering-waves"
 export WUWA_LAUNCHER_DECK=1
-export WUWA_LAUNCHER_WINDOW=1
-export WUWA_LAUNCHER_WINDOW_ARGS="--repaint-tries=20 --interval=0.5"
-export STEAM_COMPAT_INSTALL_PATH="$HOME/.local/share/Steam"
+export WUWA_LAUNCHER_WINDOW=0
+export STEAM_COMPAT_INSTALL_PATH="$GAME"
 COMPAT="/run/media/diego/Linux Hynix/SteamLibrary/steamapps/compatdata/3513350"
 LOG_DIR="$HOME/.cache/wuthering-waves"
 LOG="$LOG_DIR/launch.log"
@@ -83,7 +82,8 @@ watch_windows() {
 launch_launcher() {
   log "abriendo launcher de Kuro (via wuwa-launch fix)"
   cd "$GAME"
-  "$WUWA_FIX_DIR/wuwa-launch" "launcher.exe" &
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--disable-gpu --disable-gpu-compositing" \
+    "$WUWA_FIX_DIR/wuwa-launch" "$PROTON" run "launcher.exe" &
   local l_pid=$!
   watch_windows "$l_pid"
   wait "$l_pid" 2>/dev/null || true
@@ -130,9 +130,12 @@ export STEAM_COMPAT_DATA_PATH="$COMPAT"
 export STEAM_COMPAT_APP_ID=3513350
 
 # Config para wuwa-launch (linux-game-fixes)
-export STEAM_COMPAT_INSTALL_PATH="$HOME/.local/share/Steam"
+export STEAM_COMPAT_INSTALL_PATH="$GAME"
+# GE-Proton solo crea la unidad S: (S:\steamapps\...) si recibe la ruta de la biblioteca.
+# Sin ella el launcher no puede leer/escribir en S: y se queda en "Esperando".
+export STEAM_COMPAT_LIBRARY_PATHS="/run/media/diego/Linux Hynix/SteamLibrary"
 export WUWA_LAUNCHER_DECK=1
-export WUWA_LAUNCHER_WINDOW=1
+export WUWA_LAUNCHER_WINDOW=0
 
 # GPU elegida con system-control (~/scripts/gpu-default.sh).
 GPU_CONF="$HOME/.config/environment.d/50-gpu-default.conf"
