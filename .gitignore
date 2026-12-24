@@ -52,6 +52,10 @@ home/.claude/skills/synced/
 # Plugins: clon del marketplace oficial, registros con rutas absolutas y
 # cachés. Lo declarativo vive en settings.json → enabledPlugins.
 home/.claude/plugins/
+# Runtime local de Claude Code: locks, guardas rm y telemetría (efímeros)
+home/.claude/.credentials.lock
+home/.claude/rm-guard/94d9bc330877a416fe256779ebccec86/rm
+home/.claude/telemetry/1p_failed_events.afaedff9-5377-4491-acb2-04c97e17d56b.f0f81a26-1034-4e96-800c-8002c0eaa525.json
 
 # Antigravity - ignorar todo EXCEPTO settings y keybindings
 Antigravity/.config/Antigravity/*
