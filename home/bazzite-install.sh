@@ -748,7 +748,7 @@ fi
 if command -v flatpak >/dev/null 2>&1; then
   echo
   echo "== Apps opcionales (Flatpak / AppImage) =="
-  for app_id in io.github.prateekmedia.appimagepool dev.lizardbyte.app.Sunshine; do
+  for app_id in io.github.prateekmedia.appimagepool dev.lizardbyte.app.Sunshine com.moonlight_stream.Moonlight; do
     if ! flatpak info --system "$app_id" >/dev/null 2>&1; then
       echo "  Instalando $app_id en Flatpak del sistema…"
       sudo flatpak install --system -y flathub "$app_id"
@@ -839,13 +839,23 @@ if command -v flatpak >/dev/null 2>&1; then
     echo "  Configurando Sunshine para KDE Wayland…"
 
     # El config del Flatpak apunta al repo (stow pone lo mismo en ~/.config/sunshine).
+    # Debe ser un DIRECTORIO real con symlinks por fichero: enlazar la carpeta
+    # completa hace que Sunshine aborte con
+    # "Failed to apply config: cannot create directories: File exists".
     FP_CONF="$HOME/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine"
     REPO_CONF="$HOME/dotfiles-dizzi/sunshine/.config/sunshine"
     mkdir -p "$(dirname "$FP_CONF")"
-    if [ ! -e "$FP_CONF" ] && [ -d "$REPO_CONF" ]; then
-      ln -s "$REPO_CONF" "$FP_CONF"
-      echo "  ✓ $FP_CONF → $REPO_CONF"
+    if [ -L "$FP_CONF" ]; then
+      rm -f "$FP_CONF"
+      echo "  ✓ eliminado symlink obsoleto $FP_CONF"
     fi
+    mkdir -p "$FP_CONF"
+    for item in apps.json sunshine.conf covers; do
+      if [ -e "$REPO_CONF/$item" ] && [ ! -e "$FP_CONF/$item" ]; then
+        ln -s "$REPO_CONF/$item" "$FP_CONF/$item"
+        echo "  ✓ $FP_CONF/$item → $REPO_CONF/$item"
+      fi
+    done
 
     # Regla udev/uhid + servicio systemd de usuario (pide auth por pkexec).
     flatpak run --command=additional-install.sh dev.lizardbyte.app.Sunshine ||
