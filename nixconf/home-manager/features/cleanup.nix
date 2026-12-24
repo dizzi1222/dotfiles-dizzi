@@ -794,7 +794,7 @@
                   cleanup_dir "YouTube Music Code" "$HOME/.config/YouTube Music/Code Cache"
 
                   # Steam (runtime/cache/no-juegos — los juegos NO se tocan)
-                  cleanup_dir "Steam compat tools" "$HOME/.local/share/Steam/compatibilitytools.d"
+                  # compatibilitytools.d NO se borra: ahí viven GE-Proton11-19 y DWProton 11.0-20.
                   cleanup_dir "Steam runtime.old" "$HOME/.local/share/Steam/ubuntu12_32/steam-runtime.old"
                   cleanup_dir "Steam htmlcache" "$HOME/.local/share/Steam/config/htmlcache"
                   cleanup_dir "Steam package/depot" "$HOME/.local/share/Steam/package"

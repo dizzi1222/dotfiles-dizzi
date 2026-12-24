@@ -4,6 +4,11 @@
   # ── Steam ──────────────────────────────────────────────────
   programs.steam = {
     enable = true;
+    # DWProton 11.0-20 (WuWa 4.0): stubs de kernel32 que ACE exige desde el
+    # parche 4.0. GE-Proton11-19 se conserva para el resto de juegos/gachas.
+    # El paquete (packages/dwproton.nix) expone la salida `steamcompattool`
+    # que el módulo añade a STEAM_EXTRA_COMPAT_TOOLS_PATHS.
+    extraCompatPackages = [ pkgs.dwproton ];
     remotePlay.openFirewall = true;
     dedicatedServer.openFirewall = true;
     localNetworkGameTransfers.openFirewall = true;
@@ -68,5 +73,11 @@
 
   # ── Gamemode ───────────────────────────────────────────────
   programs.gamemode.enable = true;
+
+  # wuwa.sh lanza el cliente directo (sin Steam) y respeta $WUWA_PROTON;
+  # apunta al mismo DWProton del store que usa Steam. En Bazzite/Arch/CachyOS
+  # no está definida y wuwa.sh cae a compatibilitytools.d/dwproton-11.0-20.
+  environment.sessionVariables.WUWA_PROTON =
+    "${pkgs.dwproton.steamcompattool}/proton";
 
 }

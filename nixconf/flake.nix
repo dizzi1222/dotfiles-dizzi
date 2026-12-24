@@ -83,6 +83,9 @@
           # instalación exista en ~/.wine-vortex116 antes de lanzar (wine + pty
           # + --disable-gpu). El binario es `vortex-wine`, el .desktop "Vortex (Wine)".
           vortex-wine = prev.callPackage ./packages/vortex-wine.nix { };
+          # DWProton 11.0-20 (Wuthering Waves 4.0): tool de compatibilidad
+          # empaquetado para programs.steam.extraCompatPackages.
+          dwproton = prev.callPackage ./packages/dwproton.nix { };
           # OpenCode: nixpkgs sigue en 1.18.x; pin al release prebuilt 2.2.5.
           # Sin autoPatchelf (rompe Bun compile); usa programs.nix-ld.
           # Ver packages/opencode-2.2.5.nix.
