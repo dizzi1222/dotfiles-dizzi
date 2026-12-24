@@ -25,6 +25,17 @@ else
   echo "  ⚠️  No se encontró scripts/lib/webview2.sh; helper WebView2 no disponible." >&2
 fi
 
+# Helper DWProton para Wuthering Waves 4.0 (ver .github/WEBVIEW2-PROTONTRICKS.md)
+if [ -f "$SCRIPT_DIR/scripts/lib/dwproton.sh" ]; then
+  # shellcheck source=scripts/lib/dwproton.sh
+  source "$SCRIPT_DIR/scripts/lib/dwproton.sh"
+elif [ -f "$HOME/dotfiles-dizzi/home/scripts/lib/dwproton.sh" ]; then
+  # shellcheck source=home/scripts/lib/dwproton.sh
+  source "$HOME/dotfiles-dizzi/home/scripts/lib/dwproton.sh"
+else
+  echo "  ⚠️  No se encontró scripts/lib/dwproton.sh; helper DWProton no disponible." >&2
+fi
+
 echo "== Bazzite: preparando permisos =="
 sudo -v
 
@@ -778,6 +789,20 @@ if command -v flatpak >/dev/null 2>&1; then
       install_webview2_prefix 5019180 ||
         echo "  ⚠️  WebView2 no quedó instalado; ver .github/WEBVIEW2-PROTONTRICKS.md."
     fi
+  fi
+
+  # ===========================================================================
+  # DWProton 11.0-20 (Wuthering Waves 4.0) — ver .github/WEBVIEW2-PROTONTRICKS.md
+  #
+  # GE-Proton11-19 no tiene los stubs de kernel32 que ACE exige desde el
+  # parche 4.0; DWProton 11.0-20 los añade. Se instala en compatibilitytools.d
+  # (~1,7 GB descomprimido) y wuwa.sh lo usa por ruta absoluta. GE-Proton11-19
+  # sigue siendo el runner para los demás juegos/gachas.
+  # ===========================================================================
+  if declare -F install_dwproton >/dev/null 2>&1 &&
+    gum confirm "¿Instalar DWProton 11.0-20 para Wuthering Waves 4.0 (~1,7 GB)?"; then
+    install_dwproton ||
+      echo "  ⚠️  DWProton no quedó instalado; ver .github/WEBVIEW2-PROTONTRICKS.md."
   fi
 
   # ===========================================================================
