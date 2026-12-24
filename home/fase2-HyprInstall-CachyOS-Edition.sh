@@ -60,6 +60,17 @@ else
   echo "  ⚠️  No se encontró scripts/lib/webview2.sh; helper WebView2 no disponible." >&2
 fi
 
+# Helper DWProton para Wuthering Waves 4.0 (ver .github/WEBVIEW2-PROTONTRICKS.md)
+if [ -f "$SCRIPT_DIR/scripts/lib/dwproton.sh" ]; then
+  # shellcheck source=scripts/lib/dwproton.sh
+  source "$SCRIPT_DIR/scripts/lib/dwproton.sh"
+elif [ -f "$HOME/dotfiles-dizzi/home/scripts/lib/dwproton.sh" ]; then
+  # shellcheck source=home/scripts/lib/dwproton.sh
+  source "$HOME/dotfiles-dizzi/home/scripts/lib/dwproton.sh"
+else
+  echo "  ⚠️  No se encontró scripts/lib/dwproton.sh; helper DWProton no disponible." >&2
+fi
+
 # ═══════════════════════════════════════════════════════════
 # VERIFICACIONES
 # ═══════════════════════════════════════════════════════════
@@ -397,8 +408,9 @@ echo -e "  ${MAGENTA}•${NC} Bottles para Juegos [Wine-GE]"
 echo -e "  ${MAGENTA}•${NC} Geforce Experience, Infinitty, Now"
 echo -e "  ${RED}•${NC} ${RED}Bottles (compila 1+ hora)${NC}"
 echo
-echo -e "${BOLD}${GREEN}Categoría 2: Compatibilidad Windows${NC} (~500MB)"
+echo -e "${BOLD}${GREEN}Categoría 2: Compatibilidad Windows${NC} (~2,2GB)"
 echo -e "  ${MAGENTA}•${NC} Proton-GE-bin (precompilado)"
+echo -e "  ${MAGENTA}•${NC} DWProton 11.0-20 (kernel32 para Wuthering Waves 4.0)"
 echo -e "  ${MAGENTA}•${NC} VKD3D (DirectX 12 → Vulkan)"
 echo -e "  ${MAGENTA}•${NC} DXVK-bin (precompilado)"
 echo -e "  ${MAGENTA}•${NC} Wine-GE Custom"
@@ -414,7 +426,7 @@ echo -e "  ${MAGENTA}•${NC} wine-discord-ipc-bridge + rpc-bridge (presence de 
 echo -e "  ${MAGENTA}•${NC} vesktop (cliente Discord con Vencord integrado)"
 echo
 read -p "¿Instalar Plataformas Base (Steam, Lutris, Wine) y Geforce Experience? [S/n]: " install_base
-read -p "¿Instalar Compatibilidad Windows (Proton-GE, VKD3D, DXVK)? [S/n]: " install_compat
+read -p "¿Instalar Compatibilidad Windows (Proton-GE, DWProton, VKD3D, DXVK)? [S/n]: " install_compat
 read -p "¿Instalar Emuladores? [S/n]: " install_emu
 read -p "¿Instalar Rich Presence (SGDBoop + bridges Wine/Discord + vesktop)? [S/n]: " install_richpresence
 
@@ -460,6 +472,13 @@ if [[ ! "$install_compat" =~ ^[Nn]$ ]]; then
   yay -S --needed --noconfirm --answerdiff=None --answerclean=None --removemake \
     proton-ge-custom-bin vkd3d-proton dxvk-bin wine-ge-custom \
     2>/dev/null || print_warning "Algunos paquetes fallaron"
+
+  print_installing "DWProton 11.0-20 (stubs kernel32 para Wuthering Waves 4.0)"
+  if declare -F install_dwproton >/dev/null 2>&1; then
+    install_dwproton || print_warning "DWProton no quedó instalado (probar: source ~/scripts/lib/dwproton.sh && install_dwproton)"
+  else
+    print_warning "Helper dwproton.sh no disponible; ver .github/WEBVIEW2-PROTONTRICKS.md"
+  fi
 
   print_success "Compatibilidad Windows instalada"
 else

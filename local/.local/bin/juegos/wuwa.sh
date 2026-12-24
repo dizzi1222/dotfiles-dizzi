@@ -19,17 +19,21 @@ set -euo pipefail
 
 GAME="/run/media/diego/Linux Hynix/SteamLibrary/steamapps/common/Wuthering Waves"
 GAME_EXE_DIR="$GAME/Wuthering Waves Game"
-# GE-Proton11-19 en compatibilitytools.d (la que acabas de extraer).
-# Si no está, se intenta la ruta común de Proton 11.0.
-PROTON="$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-19-x86_64/proton"
+# DWProton 11.0-20 en compatibilitytools.d: añade los stubs de kernel32 que ACE
+# necesita desde WuWa 4.0 (GE-Proton11-19 falla con "error al cargar kernel32.dll").
+# Se puede probar otro runner sin editar el script:
+#   WUWA_PROTON=/ruta/a/proton wuwa
+PROTON="${WUWA_PROTON:-$HOME/.local/share/Steam/compatibilitytools.d/dwproton-11.0-20/proton}"
 # Fix launcher (linux-game-fixes)
 WUWA_FIX_DIR="/home/diego/.local/share/linux-game-fixes/wuthering-waves"
 export WUWA_LAUNCHER_DECK=1
 export WUWA_LAUNCHER_WINDOW=0
 export STEAM_COMPAT_INSTALL_PATH="$GAME"
-COMPAT="/run/media/diego/Linux Hynix/SteamLibrary/steamapps/compatdata/3513350"
+# WUWA_COMPAT_DIR permite probar un prefix nuevo sin tocar compatdata/3513350.
+COMPAT="${WUWA_COMPAT_DIR:-/run/media/diego/Linux Hynix/SteamLibrary/steamapps/compatdata/3513350}"
 LOG_DIR="$HOME/.cache/wuthering-waves"
 LOG="$LOG_DIR/launch.log"
+DIAG_DIR="$LOG_DIR/diag"
 
 # Un cierre por debajo de este umbral se considera "falló antes de jugar".
 # Una sesión real dura minutos; el cierre por versión desactualizada ocurre en
@@ -81,9 +85,14 @@ watch_windows() {
 # Abre el launcher de Kuro usando el wrapper linux-game-fixes que aplica fixes de ventana/WebView2.
 launch_launcher() {
   log "abriendo launcher de Kuro (via wuwa-launch fix)"
+  mkdir -p "$DIAG_DIR/proton"
+  local errlog="$DIAG_DIR/launcher_$(date '+%F_%T').log"
+  log "diagnóstico: $errlog (PROTON_LOG en $DIAG_DIR/proton)"
   cd "$GAME"
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--disable-gpu --disable-gpu-compositing" \
-    "$WUWA_FIX_DIR/wuwa-launch" "$PROTON" run "launcher.exe" &
+    PROTON_LOG=1 PROTON_LOG_DIR="$DIAG_DIR/proton" \
+    "$WUWA_FIX_DIR/wuwa-launch" "$PROTON" run "launcher.exe" \
+    >"$errlog" 2>&1 &
   local l_pid=$!
   watch_windows "$l_pid"
   wait "$l_pid" 2>/dev/null || true
@@ -99,8 +108,13 @@ launch_launcher() {
 launch_client() {
   cd "$GAME_EXE_DIR/Client/Binaries/Win64"
   local start=$SECONDS
-  log "lanzando cliente directo con GE-Proton11-19 (Client-Win64-Shipping.exe)"
-  "$PROTON" run "Client-Win64-Shipping.exe" -krqlv=uhd -krpkg=min &
+  mkdir -p "$DIAG_DIR/proton"
+  local errlog="$DIAG_DIR/client_$(date '+%F_%T').log"
+  log "lanzando cliente directo con $(basename "$(dirname "$PROTON")") (Client-Win64-Shipping.exe)"
+  log "diagnóstico: $errlog (PROTON_LOG en $DIAG_DIR/proton)"
+  PROTON_LOG=1 PROTON_LOG_DIR="$DIAG_DIR/proton" \
+    "$PROTON" run "Client-Win64-Shipping.exe" -krqlv=uhd -krpkg=min \
+    >"$errlog" 2>&1 &
   local c_pid=$!
   watch_windows "$c_pid"
   wait "$c_pid" 2>/dev/null || true
@@ -118,12 +132,11 @@ if [ ! -d "$GAME_EXE_DIR" ]; then
 fi
 
 if [ ! -x "$PROTON" ]; then
-  echo "wuwa: falta GE-Proton11-19-x86_64 en compatibilitytools.d" >&2
-  echo "  esperado: $PROTON" >&2
+  echo "wuwa: no encuentro el ejecutable de Proton: $PROTON" >&2
   exit 1
 fi
 
-# GE-Proton necesita estas rutas; sin ellas crea un prefix nuevo y el
+# Proton necesita estas rutas; sin ellas crea un prefix nuevo y el
 # anti-cheat (ACE) vuelve a fallar con KeAcquireGuardedMutex.
 export STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.local/share/Steam"
 export STEAM_COMPAT_DATA_PATH="$COMPAT"
@@ -131,7 +144,7 @@ export STEAM_COMPAT_APP_ID=3513350
 
 # Config para wuwa-launch (linux-game-fixes)
 export STEAM_COMPAT_INSTALL_PATH="$GAME"
-# GE-Proton solo crea la unidad S: (S:\steamapps\...) si recibe la ruta de la biblioteca.
+# Proton solo crea la unidad S: (S:\steamapps\...) si recibe la ruta de la biblioteca.
 # Sin ella el launcher no puede leer/escribir en S: y se queda en "Esperando".
 export STEAM_COMPAT_LIBRARY_PATHS="/run/media/diego/Linux Hynix/SteamLibrary"
 export WUWA_LAUNCHER_DECK=1

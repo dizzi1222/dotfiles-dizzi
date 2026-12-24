@@ -1,6 +1,6 @@
 # WebView2 + Protontricks en prefijos Proton (Epic Seven / STOVE y Wuthering Waves)
 
-Estado al **2026-12-23**. Bazzite con Steam/Protontricks Flatpak **1.15.2** y
+Estado al **2026-12-24**. Bazzite con Steam/Protontricks Flatpak **1.15.2** y
 Arch/CachyOS con `protontricks` desde AUR. Prefijo de Epic Seven / STOVE
 (`5019180`) en `/run/media/diego/Linux Hynix/SteamLibrary/steamapps/compatdata/5019180`.
 
@@ -11,7 +11,7 @@ Son **dos juegos con necesidades distintas**; no hay que mezclar sus pasos:
 | Juego | AppID | WebView2 | Cómo se lanza |
 | --- | --- | --- | --- |
 | Epic Seven / STOVE | `5019180` | **Sí** requiere Microsoft Edge WebView2 x64 instalado en el prefijo | `protontricks-launch` para instalar; lanzar desde Steam |
-| Wuthering Waves | `3513350` | **No** usa el instalador externo: incluye `KRWebViewRuntime` | `wuwa.sh` + `wuwa-launch` + `GE-Proton11-19` |
+| Wuthering Waves | `3513350` | **No** usa el instalador externo: incluye `KRWebViewRuntime` | `wuwa.sh` + `wuwa-launch` + `DWProton 11.0-20` |
 
 - En Epic Seven/STOVE el instalador de WebView2 bajo Wine a veces copia los
   archivos pero **no escribe las claves de `EdgeUpdate`** que consulta el SDK.
@@ -151,17 +151,24 @@ En el log de STOVE dentro del prefijo
 ## Wuthering Waves (3513350) — no usa el instalador externo
 
 Wuthering Waves incluye su propio `KRWebViewRuntime` en el juego y se lanza con
-`wuwa.sh` + `wuwa-launch` + `GE-Proton11-19-x86_64` (AppID `3513350`). **No**
+`wuwa.sh` + `wuwa-launch` + `dwproton-11.0-20-x86_64` (AppID `3513350`). **No**
 hay que instalar `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` en su prefijo.
+
+Desde el parche 4.0, ACE necesita stubs de API de `kernel32.dll` que faltan en
+`GE-Proton11-19` (provoca `Código de error [40]: error al cargar kernel32.dll`).
+`DWProton 11.0-20` añade esos stubs. El tarball `dwproton-11.0-20-x86_64` está
+extraído en `/run/media/diego/Linux Hynix/SteamLibrary/compatibilitytools.d/` y
+enlazado en `~/.local/share/Steam/compatibilitytools.d/dwproton-11.0-20` para no
+llenar `/var/home`.
 
 El fallo de launcher se debía a `wuwa.sh`:
 
 - `STEAM_COMPAT_INSTALL_PATH` debe ser el directorio del juego
   (`.../steamapps/common/Wuthering Waves`), no la raíz de la biblioteca
   (`.../SteamLibrary`): `wuwa-launch` le concatena `/Wuthering Waves Game/...`.
-- El wrapper debe recibir GE-Proton como comando:
+- El wrapper debe recibir el runner de Proton (DWProton/GE-Proton) como comando:
   `"$WUWA_FIX_DIR/wuwa-launch" "$PROTON" run "launcher.exe"`. Llamar directamente
-  a `launcher.exe` termina en `/usr/bin/wine` (binfmt `windowsPE`), no en GE-Proton.
+  a `launcher.exe` termina en `/usr/bin/wine` (binfmt `windowsPE`), no en el runner de Proton.
 - `WUWA_LAUNCHER_WINDOW=0` (sin `WUWA_LAUNCHER_WINDOW_ARGS`) y, solo para el
   launcher:
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--disable-gpu --disable-gpu-compositing"`.
@@ -242,7 +249,7 @@ Y en Steam/Epic Seven: `Success to initialize ViewUISDK.` en el log de STOVE.
 | `home/fase2-HyprInstall-CachyOS-Edition.sh` | `protontricks` por `yay` + helper |
 | `home/fase2-HyprInstall-full.sh` | Igual que la edición CachyOS |
 | `home/HYPER-arch-INSTALL.sh` | `multilib` + `vulkan-icd-loader` base |
-| `local/.local/bin/juegos/wuwa.sh` | Ruta de juego/prefijo y lanzamiento con GE-Proton |
+| `local/.local/bin/juegos/wuwa.sh` | Ruta de juego/prefijo y lanzamiento con DWProton |
 
 ## Referencias
 
