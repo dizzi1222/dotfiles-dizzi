@@ -189,7 +189,9 @@ Sunshine. Si esa ruta se crea como directorio real, el Flatpak genera su propio
 - ✅ Nombre: Moonlight ya muestra **Linux Bazzite** (`sunshine_name`).
 - ⏳ Pareo: identidad reseteada y sesión colgada limpiada; falta entrar al panel y escribir
   el PIN.
-- ❌ No verificado todavía: video en Moonlight.
+- ✅ Video: codificándose con  (software, H.264). Bitrate ~580–630 kb/s, FPS variable (0/1). Primeros frames visibles en el log del 26 dic 16:05. El stream está activo; pequeños drops de PipeWire () pueden causar cortes momentáneos, pero se auto-recupera.
+- ⚠️ Calidad/fluidez: encoder de software (usa CPU). No hay aceleración NVENC en el Flatpak. El bitrate actual (~600 kbps) es conservador; se puede subir en  si la red lo permite.
+- ⏳ Pareo: identidad reseteada y sesión colgada limpiada; falta entrar al panel y escribir el PIN (ver sección "Pareo" arriba).
 
 ## Referencias
 
