@@ -3,52 +3,30 @@
   "compaction": {
     "auto": true,
     "keep": {
-      "tokens": 15000
+      "tokens": 4000
     }
   },
   "experimental": {
-    "todo": true
-  },
-  "notes": {
-    "engram": {
-      "project": "dotfiles-dizzi",
-      "master_memory": {
-        "topic_key": "profile/diego-consolidated",
-        "observation_id": 164,
-        "sync_id": "obs-80f5b12cc0401d89",
-        "description": "Perfil maestro Diego: hardware, OS, agentes, IAs, Neovim IA, workspace, aprendizaje, reglas, OBSOLETO"
-      },
-      "index_file": "~/dotfiles-dizzi/ENGRAM_INDEX.md",
-      "cli_commands": {
-        "search": "engram search \"profile/diego-consolidated\" --project dotfiles-dizzi",
-        "get": "engram get 164",
-        "context": "engram context --project dotfiles-dizzi"
-      },
-      "mcp_tools": {
-        "search": "mem_search({ query: \"profile diego\", project: \"dotfiles-dizzi\" })",
-        "get": "mem_get_observation({ id: 164 })",
-        "context": "mem_context({ project: \"dotfiles-dizzi\" })"
-      },
-      "synced_sources": [
-        "~/.hermes/memories/USER.md",
-        "~/.hermes/memories/MEMORY.md",
-        "~/dotfiles-dizzi/home/memoria_diego.zip"
-      ],
-      "last_sync": "2026-11-20"
-    }
+    "todo": true,
+    "full_codemode": true
   },
   "mcp": {
     "servers": {
       "composio-connect": {
         "type": "remote",
         "url": "https://connect.composio.dev/mcp",
+        "codemode": true,
         "headers": {
           "x-api-key": "{env:COMPOSIO_API_KEY}"
         },
         "disabled": false
       },
       "engram": {
-        "command": ["/var/home/diego/.local/bin/engram", "mcp", "--tools=agent"],
+        "command": [
+          "/var/home/diego/.local/bin/engram",
+          "mcp",
+          "--tools=agent"
+        ],
         "type": "local",
         "disabled": false
       },
@@ -60,28 +38,77 @@
         ],
         "cwd": "/var/home/diego/workspace",
         "type": "local",
+        "codemode": true,
         "disabled": false
       },
       "swissdevjobs": {
         "type": "local",
-        "command": ["swissdevjobs-mcp"],
+        "command": [
+          "swissdevjobs-mcp"
+        ],
         "environment": {
           "SDJ_NAME": "Diego Samuel Hardi Santana",
           "SDJ_EMAIL": "diegosamuel042@gmail.com",
           "SDJ_CV": "/var/home/diego/mi_gdrive/Mi unidad/[Clase]/- Curriculum copium [+Certificados]/cv.pdf"
         },
+        "codemode": true,
         "disabled": false
       },
-      "notion": { "type": "remote", "url": "https://mcp.notion.com/mcp", "disabled": false },
-      "canva": { "type": "remote", "url": "https://mcp.canva.com/mcp", "disabled": false },
-      "cloudflare": { "type": "remote", "url": "https://mcp.cloudflare.com/mcp", "disabled": false },
-      "atlassian": { "type": "remote", "url": "https://mcp.atlassian.com/v1/mcp", "disabled": false },
-      "vercel": { "type": "remote", "url": "https://mcp.vercel.com", "disabled": false },
-      "render": { "type": "remote", "url": "https://mcp.render.com/mcp", "headers": { "Authorization": "Bearer {env:RENDER_API_KEY}" }, "oauth": false, "disabled": false },
-      "supabase": { "type": "remote", "url": "https://mcp.supabase.com/mcp", "disabled": false },
-      "webshare": { "type": "remote", "url": "https://mcp.webshare.io/", "disabled": false },
+      "notion": {
+        "type": "remote",
+        "url": "https://mcp.notion.com/mcp",
+        "codemode": true,
+        "disabled": false
+      },
+      "canva": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.canva.com/mcp",
+        "disabled": false
+      },
+      "cloudflare": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.cloudflare.com/mcp",
+        "disabled": false
+      },
+      "atlassian": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.atlassian.com/v1/mcp",
+        "disabled": false
+      },
+      "vercel": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.vercel.com",
+        "disabled": false
+      },
+      "render": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.render.com/mcp",
+        "headers": {
+          "Authorization": "Bearer {env:RENDER_API_KEY}"
+        },
+        "oauth": false,
+        "disabled": false
+      },
+      "supabase": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.supabase.com/mcp",
+        "disabled": false
+      },
+      "webshare": {
+        "type": "remote",
+        "codemode": true,
+        "url": "https://mcp.webshare.io/",
+        "disabled": false
+      },
       "todoist": {
         "type": "remote",
+        "codemode": true,
         "url": "https://ai.todoist.net/mcp",
         "headers": {
           "Authorization": "Bearer {env:TODOIST_TOKEN}"
@@ -90,6 +117,7 @@
       },
       "gitlab": {
         "type": "remote",
+        "codemode": true,
         "url": "https://gitlab.com/api/v4/mcp",
         "headers": {
           "Authorization": "Bearer {env:GITLAB_TOKEN}"
@@ -98,6 +126,7 @@
       },
       "postman": {
         "type": "remote",
+        "codemode": true,
         "url": "https://mcp.postman.com/minimal",
         "headers": {
           "Authorization": "Bearer {env:POSTMAN_API_KEY}"
@@ -106,6 +135,7 @@
       },
       "prisma-postgres": {
         "type": "remote",
+        "codemode": true,
         "url": "https://mcp.prisma.io/mcp",
         "headers": {
           "Authorization": "Bearer {env:PRISMA_TOKEN}"
@@ -114,6 +144,7 @@
       },
       "rentahuman": {
         "type": "remote",
+        "codemode": true,
         "url": "https://rentahuman.ai/api/mcp",
         "headers": {
           "x-api-key": "{env:RENTAHUMAN_API_KEY}"
@@ -122,22 +153,30 @@
       },
       "microsoft-learn": {
         "type": "remote",
+        "codemode": true,
         "url": "https://learn.microsoft.com/api/mcp",
         "disabled": false
       },
       "twilio-docs": {
         "type": "remote",
+        "codemode": true,
         "url": "https://mcp.twilio.com/docs",
         "disabled": false
       },
       "n8n": {
         "type": "local",
-        "command": ["/var/home/diego/.local/bin/n8n-mcp-wrapper"],
+        "command": [
+          "/var/home/diego/.local/bin/n8n-mcp-wrapper"
+        ],
+        "codemode": true,
         "disabled": false
       },
       "shopify": {
         "type": "local",
-        "command": ["/var/home/diego/.local/bin/shopify-mcp"],
+        "codemode": true,
+        "command": [
+          "/var/home/diego/.local/bin/shopify-mcp"
+        ],
         "environment": {
           "SHOPIFY_ADMIN_TOKEN": "{env:SHOPIFY_ADMIN_TOKEN}",
           "SHOPIFY_SHOP": "hermesabogados.myshopify.com"
@@ -146,7 +185,10 @@
       },
       "wordpress": {
         "type": "local",
-        "command": ["/var/home/diego/.local/bin/wordpress-mcp-wrapper"],
+        "codemode": true,
+        "command": [
+          "/var/home/diego/.local/bin/wordpress-mcp-wrapper"
+        ],
         "disabled": false
       }
     }
@@ -156,62 +198,33 @@
     "/var/home/diego/workspace/opencode-discord-rpc"
   ],
   "small_model": "opencode/deepseek-v4-flash-free",
-  "provider": {
+  "providers": {
     "google": {
-      "whitelist": [
-        "gemini-2.5-flash",
-        "gemini-2.5-pro",
-        "gemini-3-flash-preview",
-        "gemini-3-pro-preview"
-      ],
-      "options": {
-        "projectId": "cic-ptd-dev"
-      },
       "models": {
-        "gemini-2.5-flash": {
-          "options": {}
-        },
-        "gemini-2.5-pro": {
-          "options": {}
-        },
-        "gemini-3-flash-preview": {
-          "options": {}
-        },
-        "gemini-3-pro-preview": {
-          "options": {}
-        }
+        "gemini-2.5-flash": {},
+        "gemini-2.5-pro": {},
+        "gemini-3-flash-preview": {},
+        "gemini-3-pro-preview": {}
       }
     },
     "ollama": {
-      "models": {
-        "nemotron-3-super:cloud": {
-          "name": "nemotron-3-super:cloud",
-          "options": {}
-        }
-      },
       "name": "Ollama (local)",
-      "npm": "@ai-sdk/openai-compatible",
-      "options": {
-        "baseURL": "http://127.0.0.1:11434/v1"
+      "package": "@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:11434/v1",
+        "timeout": false,
+        "headerTimeout": false,
+        "chunkTimeout": false
+      },
+      "models": {
+        "qwen3.5:9b-64k": {
+          "name": "Qwen 3.5 9B (64K local)",
+          "limit": {
+            "context": 65536,
+            "output": 4096
+          }
+        }
       }
-    },
-    "opencode": {
-      "options": {}
-    },
-    "openai": {
-      "options": {}
-    },
-    "anthropic": {
-      "options": {}
-    },
-    "openrouter": {
-      "options": {}
-    },
-    "deepseek": {
-      "options": {}
-    },
-    "copilot": {
-      "options": {}
     }
   }
 }
