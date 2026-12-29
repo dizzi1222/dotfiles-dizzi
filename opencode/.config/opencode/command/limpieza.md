@@ -9,11 +9,12 @@ vive en `~/scripts/fedora-cleanup.sh` (symlink a
 
 Modos disponibles:
 
-| Uso                       | Efecto                                                              |
-| ------------------------- | ------------------------------------------------------------------- |
-| `/limpieza`               | Pasada completa (cachés, journal, rpm-ostree -bm, Hermes, Codex)     |
-| `/limpieza --dry-run`     | Solo muestra qué borraría, no toca nada                              |
-| `/limpieza --quick`       | Pasada mínima de cachés (la del timer de cada minuto)                |
+| Uso                       | Efecto                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `/limpieza`               | Pasada completa. Borra sin preguntar, incluida la **papelera** y `ujust clean-system` |
+| `/limpieza --dry-run`     | Solo muestra qué borraría, no toca nada                                         |
+| `/limpieza --quick`       | Pasada mínima de cachés (la del timer de cada minuto)                           |
+| `/limpieza --select`      | Menú de casillas con `gum`: ESPACIO marca y ENTER ejecuta (node_modules, .next, pnpm store, git gc, volúmenes anónimos de Podman...) |
 
 ```bash
 ~/scripts/fedora-cleanup.sh $ARGUMENTS
