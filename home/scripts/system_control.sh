@@ -12,6 +12,26 @@ source "$SCRIPT_DIR/lib/platform.sh"
 # Extraer solo el ícono (antes del meta tag)
 # Modo dual: si se llama con un argumento (desde eww system-menu), se usa ese
 # ícono directamente; sin argumentos abre el wofi grid con categorías.
+MANIFEST="$HOME/.config/eww/scripts/system-menu-manifest.tsv"
+KW_FILE="$HOME/.config/eww/scripts/system-menu-kw.tsv"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/system-control"
+RECENT_FILE="$STATE_DIR/recent"
+
+# Historial MRU de iconos invocados. Se usa para ordenar "Todos".
+record_recent() {
+  local icon="$1" tmp
+  [ -n "$icon" ] || return 0
+  mkdir -p "$STATE_DIR" || return 0
+  tmp=$(mktemp "$STATE_DIR/recent.XXXXXX") || return 0
+  {
+    printf '%s\n' "$icon"
+    if [ -f "$RECENT_FILE" ]; then
+      awk -v i="$icon" '$0 != i' "$RECENT_FILE"
+    fi
+  } | head -n 32 >"$tmp"
+  mv -f "$tmp" "$RECENT_FILE" || rm -f "$tmp"
+}
+
 if [ -n "$1" ]; then
   ICON="$1"
 else
@@ -253,6 +273,13 @@ case "$ICON" in
 "󰮮")
   wm_spawn "800 600" kitty --title "CleanBoot" -- sh -c 'sudo ~/.local/bin/clean-boot; read -p "Presiona Enter para cerrar..."'
   ;;
+"󰃢")
+  wm_spawn "1000 700" kitty --title "Fedora Cleanup" -- sh -c '~/scripts/fedora-cleanup.sh --select; read -p "Presiona Enter para cerrar..."'
+  ;;
+"󰹎")
+  # Clean Fedora Plasma (ostree:1): borra el rollback de rpm-ostree tras confirmar.
+  wm_spawn "1000 700" kitty --title "CleanOstree" -- sh -c '~/scripts/ostree-clean-rollback.sh; read -p "Presiona Enter para cerrar..."'
+  ;;
 "")
   wm_spawn "1000 700" kitty --title "NixRebuild" -- sh -c '~/.local/bin/nixconf-rebuild 2>&1 | tee ~/.cache/nixconf-rebuild.log; read -p "Presiona Enter para cerrar..."'
   ;;
@@ -375,10 +402,10 @@ case "$ICON" in
   fi
   ;;
 "🦙")
-  if is_arch; then
-    kitty -e ~/instalar-ollamaCloud.sh
+  if [ -f ~/instalar-ollamaCloud.sh ]; then
+    kitty --hold -e ~/instalar-ollamaCloud.sh
   else
-    kitty --hold -e bash -c "echo '🤖  Ollama — Instalado via flake'; echo; ollama list 2>/dev/null || echo 'No hay modelos descargados'; echo; echo 'Usa: ollama pull <modelo>'; echo; read -p 'Presiona Enter para cerrar...'"
+    kitty --hold -e bash -c "echo '🤖  Ollama — Sin script instalador'; echo; ollama list 2>/dev/null || echo 'No hay modelos descargados'; echo; echo 'Usa: ollama pull <modelo>'; echo; read -p 'Presiona Enter para cerrar...'"
   fi
   ;;
 "")
@@ -501,6 +528,20 @@ case "$ICON" in
     echo ""
     read -p "Conversión finalizada. Presiona Enter para cerrar..."
 '
+  ;;
+"󰄀")
+  ICON_LABEL=$(echo "$CHOICE" | awk -F'\t' '{print $3}')
+  if [ "$ICON_LABEL" = "Captura Pantalla" ]; then
+    kitty --hold -e bash ~/scripts/cinnamon-satty-fullscreen.sh
+  elif [ "$ICON_LABEL" = "Captura Región" ]; then
+    kitty --hold -e bash ~/scripts/cinnamon-satty-region.sh
+  fi
+  ;;
+"󰸉")
+  # Waywallen – forzar plugin de fondo y relanzar si está caído
+  systemctl --user restart waywallen.service 2>/dev/null ||
+    bash ~/.local/bin/waywallen-preset
+  notify-send "Waywallen" "Reiniciado y plugin de fondo restaurado" --icon=video-display 2>/dev/null || true
   ;;
 "󰊭")
   kitty --hold -e bash -c '~/scripts/antigravity-wipe-nuclear.sh'
