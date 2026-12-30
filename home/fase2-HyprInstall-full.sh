@@ -3071,28 +3071,33 @@ read -p "¿Instalar Ollama + opencommit para commits con IA? [S/n]: " install_ol
 
 if [[ ! "$install_ollama" =~ ^[Nn]$ ]]; then
   print_installing "Ollama"
-  sudo pacman -S --needed --noconfirm ollama # open-webui: Interfaz gráfica para Ollama
+  sudo pacman -S --needed --noconfirm ollama-vulkan
+
+  # Configurar backend Vulkan y optimizaciones en systemd
+  sudo mkdir -p /etc/systemd/system/ollama.service.d
+  sudo tee /etc/systemd/system/ollama.service.d/vulkan.conf > /dev/null << 'EOF'
+[Service]
+Environment="OLLAMA_VULKAN=1"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
+EOF
+
+  sudo systemctl daemon-reload
   sudo systemctl enable --now ollama
+  sudo systemctl restart ollama
+  sleep 2
 
-  print_installing "Descargando modelo qwen2.5:0.5b (más ligero y rápido)"
-  ollama pull qwen2.5:0.5b
-  # Modelos Onlines
-  ollama pull qwen3-coder:480b-cloud
-  ollama pull gpt-oss:120b-cloud
-  ollama pull gemma3:27b-cloud
-  ollama pull deepseek-v3.1:671b-cloud
+  print_installing "Descargando modelo qwen3.5:9b y creando variante 128k"
+  ollama pull qwen3.5:9b
+  printf 'FROM qwen3.5:9b\nPARAMETER num_ctx 131072\n' > /tmp/Modelfile.qwen3.5-128k
+  ollama create qwen3.5:9b-128k -f /tmp/Modelfile.qwen3.5-128k
+  rm -f /tmp/Modelfile.qwen3.5-128k
 
-  print_installing "opencommit (npm)"
-  npm install -g opencommit
+  # Enlazar configuracion de opencode con stow si existe en el repo
+  if [ -d "${HOME}/dotfiles-dizzi/opencode" ]; then
+    stow -d "${HOME}/dotfiles-dizzi" -t "${HOME}" -R opencode 2>/dev/null || true
+  fi
 
-  # Configurar opencommit (CORREGIDO: OCO_TIMEOUT no es válido)
-  print_installing "Configurando opencommit"
-  oco config set OCO_MODEL=qwen2.5:0.5b
-  oco config set OCO_LANGUAGE=es_ES # Commits en español (es_ES es el código soportado)
-  # Nota: OCO_TIMEOUT no es un parámetro válido en opencommit
-
-  print_success "Ollama + opencommit instalado"
-  print_status "Uso: git add . && oco"
 else
   print_warning "Ollama omitido"
 fi
@@ -3101,7 +3106,6 @@ fi
 # PASO 28: OPEN-WEBUI (CON FALLBACK A DOCKER)
 # ═══════════════════════════════════════════════════════════
 print_step "28/35: Open-WebUI (Interfaz para Ollama)"
-
 echo
 echo -e "${CYAN}Opciones para acceder a Ollama:${NC}"
 echo -e "  ${MAGENTA}1.${NC} Open-WebUI (interfaz completa + historial)"
