@@ -373,7 +373,15 @@
     # Ollama (local LLM) — ollama-cuda fails to build; use standard package
     ollama = {
       enable = true;
-      package = pkgs.ollama;
+      package = pkgs.ollama-vulkan;
+      environmentVariables = {
+        OLLAMA_VULKAN = "1";
+        OLLAMA_FLASH_ATTENTION = "1";
+        OLLAMA_KV_CACHE_TYPE = "q8_0";
+      };
+      loadModels = [
+        "qwen3.5:9b"
+      ];
     };
 
     # Input Remapper
