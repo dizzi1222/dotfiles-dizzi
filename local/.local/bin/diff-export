@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""diff-export: exporta un diff de git a un archivo Markdown.
+
+Uso:
+  diff-export                 exporta `git diff HEAD` (cambios sin commitear)
+  diff-export <ref>           exporta `git show <ref>` (commit, rama, tag, HEAD~1...)
+  diff-export --staged        exporta `git diff --cached` (solo lo preparado)
+  diff-export --stdin         lee el diff desde la entrada estándar (p. ej. el del chat)
+
+Guarda en <raíz-del-repo>/.opencode/diffs/<AAAAMMDD-HHMMSS>-<etiqueta>.md
+e imprime la ruta absoluta del archivo creado.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+MIN_FENCE = 4
+
+
+def git(*args: str, check: bool = True) -> str:
+    proc = subprocess.run(["git", *args], capture_output=True, text=True)
+    if check and proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise SystemExit(f"diff-export: {detail or 'falló git ' + ' '.join(args)}")
+    return proc.stdout if proc.returncode == 0 else ""
+
+
+def repo_root() -> Path:
+    out = git("rev-parse", "--show-toplevel", check=False).strip()
+    if not out:
+        raise SystemExit("diff-export: no estoy dentro de un repositorio git")
+    return Path(out)
+
+
+def fence_for(text: str) -> str:
+    longest = max((len(m.group(0)) for m in re.finditer(r"`+", text)), default=0)
+    return "`" * max(MIN_FENCE, longest + 1)
+
+
+def files_from_diff(diff: str) -> list[str]:
+    files: list[str] = []
+    seen: set[str] = set()
+    for line in diff.splitlines():
+        if line.startswith("+++ b/") or line.startswith("--- a/"):
+            name = line[6:].rstrip("\t")
+            if name != "/dev/null" and name not in seen:
+                seen.add(name)
+                files.append(name)
+    return files
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    root = repo_root()
+    now = datetime.now().astimezone()
+
+    if "--stdin" in args:
+        diff = sys.stdin.read()
+        source = "diff mostrado en el chat (stdin)"
+        label = "chat"
+    elif args and args[0] == "--staged":
+        diff = git("diff", "--cached")
+        source = "git diff --cached"
+        label = "staged"
+    elif args:
+        ref = args[0]
+        diff = git("show", ref)
+        source = f"git show {ref}"
+        short = git("rev-parse", "--short", ref, check=False).strip()
+        label = short or "ref"
+    else:
+        diff = git("diff", "HEAD", check=False)
+        if not diff and not git("rev-parse", "--verify", "HEAD", check=False):
+            diff = git("diff", "--cached")
+        source = "git diff HEAD"
+        head = git("rev-parse", "--short", "HEAD", check=False).strip()
+        label = f"worktree-{head}" if head else "worktree"
+
+    if not diff.strip():
+        raise SystemExit("diff-export: el diff está vacío; no hay nada que exportar")
+
+    files = files_from_diff(diff)
+    out_dir = root / ".opencode" / "diffs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    stamp = now.strftime("%Y%m%d-%H%M%S")
+    base = f"{stamp}-{label}"
+    out_path = out_dir / f"{base}.md"
+    n = 2
+    while out_path.exists():
+        out_path = out_dir / f"{base}-{n}.md"
+        n += 1
+
+    fence = fence_for(diff)
+    header = [
+        "# Diff export",
+        "",
+        f"- Fecha: {now.isoformat(timespec='seconds')}",
+        f"- Repo: {root}",
+        f"- Fuente: {source}",
+        f"- Archivos: {', '.join(files) if files else '(no detectados)'}",
+        "",
+        "## Diff",
+        "",
+        f"{fence}diff",
+    ]
+    body = "\n".join(header) + "\n" + diff
+    if not body.endswith("\n"):
+        body += "\n"
+    body += f"{fence}\n"
+
+    out_path.write_text(body, encoding="utf-8")
+    print(out_path)
+
+
+if __name__ == "__main__":
+    main()
