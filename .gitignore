@@ -456,3 +456,6 @@ home/.claude/telemetry/
 home/.claude/cc-plugin-buddy/buddies.json
 home/.claude/channels/telegram/bot.pid
 home/.claude/rm-guard/
+
+# Diffs exportados por /diff-export (artefactos de análisis, no versionar)
+.opencode/diffs/

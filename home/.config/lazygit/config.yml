@@ -1,0 +1,8 @@
+os:
+  shellFunctionsFile: /home/diego/.config/lazygit/functions.zsh
+customCommands:
+  - key: 'Y'
+    context: 'commits'
+    description: 'Copiar diff completo del commit al portapapeles'
+    command: 'git show {{.SelectedLocalCommit.Hash}} | (wl-copy 2>/dev/null || xclip -selection clipboard)'
+    output: none
